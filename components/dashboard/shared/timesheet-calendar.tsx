@@ -22,7 +22,11 @@ import TimeEntryModal from "./time-entry-modal";
 import RequestLeaveModal from "../employee/request-leave-modal";
 import { useTimesheetData } from "@/hooks/use-timesheet-data";
 import type { ModalFormState } from "@/hooks/use-timesheet-data";
-import type { TimeEntryDTO } from "@/types/models";
+import type {
+  TimeEntryDTO,
+  LeaveRequestDTO,
+  WorkingScheduleDTO,
+} from "@/types/models";
 import { cn } from "@/lib/utils";
 import { getBaseHoursFromScheduleMap } from "@/lib/utils/schedule-utils";
 
@@ -31,6 +35,9 @@ export type { TimeEntryDTO };
 
 type EmployeeDashboardProps = {
   initialEntries: TimeEntryDTO[];
+  initialRequests?: LeaveRequestDTO[];
+  initialSchedules?: WorkingScheduleDTO[];
+  initialCanWorkSunday?: boolean;
   userName: string;
   hideHeader?: boolean;
   hideStats?: boolean;
@@ -45,6 +52,9 @@ type EmployeeDashboardProps = {
 
 export default function TimesheetCalendar({
   initialEntries,
+  initialRequests,
+  initialSchedules,
+  initialCanWorkSunday,
   userName,
   hideHeader = false,
   hideStats = false,
@@ -55,6 +65,9 @@ export default function TimesheetCalendar({
 }: EmployeeDashboardProps) {
   const data = useTimesheetData({
     initialEntries,
+    initialRequests,
+    initialSchedules,
+    initialCanWorkSunday,
     targetUserId,
     isAdmin,
     onEntrySaved,

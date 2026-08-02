@@ -70,8 +70,6 @@ export default async function AdminDashboardPage() {
       const sicknessHours = row._sum.sicknessHours ? parseFloat(row._sum.sicknessHours.toString()) : 0;
       const vacationHours = row._sum.vacationHours ? parseFloat(row._sum.vacationHours.toString()) : 0;
 
-      console.log(`[SERVER] userId: ${row.userId}, hoursWorked: ${regularHours}, overtime: ${overtimeHours}, permesso: ${permessoHours}, sickness: ${sicknessHours}, vacation: ${vacationHours}`);
-
       // hoursWorked already contains only regular hours (max 8 per day)
       regularHoursMap.set(row.userId, regularHours);
       overtimeHoursMap.set(row.userId, overtimeHours);
