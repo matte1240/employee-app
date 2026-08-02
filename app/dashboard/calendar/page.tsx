@@ -130,7 +130,7 @@ export default async function CalendarPage({
   const plain = entries.map(serializeTimeEntry);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+    <div>
       {isAdmin && (
         <UserSelector users={users} selectedUserId={targetUserId} />
       )}

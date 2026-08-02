@@ -30,7 +30,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="it" suppressHydrationWarning>
       <head>
         {/* Default apple-touch-icon (iOS ignores media queries on apple-touch-icon) */}
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-v2.png" />
@@ -39,8 +39,8 @@ export default function RootLayout({
         {/* Dark theme favicon */}
         <link rel="icon" type="image/png" href="/favicon-v2-dark.png" media="(prefers-color-scheme: dark)" />
         {/* Theme color per scheme */}
-        <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+        <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+        <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
       </head>
       <body
         className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen bg-background text-foreground antialiased`}

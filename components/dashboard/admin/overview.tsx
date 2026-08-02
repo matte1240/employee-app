@@ -24,7 +24,7 @@ export default function AdminOverview({ users }: AdminOverviewProps) {
   const router = useRouter();
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-8">
+    <div className="flex flex-col gap-8">
       {/* Users Table */}
       <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm overflow-hidden">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between">

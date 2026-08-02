@@ -359,7 +359,7 @@ export default function ManageUsers({ users, currentUserId }: ManageUsersProps) 
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-8">
+    <div>
       {/* Header with Create Button */}
       <div className="mb-6 flex items-center justify-between">
         <div>
