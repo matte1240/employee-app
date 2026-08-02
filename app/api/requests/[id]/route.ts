@@ -1,7 +1,7 @@
 import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { isHoliday } from "@/lib/utils/holiday-utils";
-import { addDays, isWeekend } from "date-fns";
+import { isWeekend } from "date-fns";
 import { getRequiredSession } from "@/lib/api-middleware";
 import { getBaseHoursForDate } from "@/lib/utils/schedule-utils.server";
 import { auditAdmin } from "@/lib/audit-log";
@@ -27,6 +27,16 @@ const updateRequestSchema = z.object({
   endTime: z.string().optional(),
   status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
 });
+
+/**
+ * Truncate a date to UTC midnight, matching how workDate is persisted
+ * (`new Date(\`${workDate}T00:00:00.000Z\`)` in /api/hours).
+ */
+function toUtcMidnight(date: Date): Date {
+  return new Date(
+    Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+  );
+}
 
 interface TimeEntryData {
   userId: string;
@@ -79,8 +89,13 @@ export async function PATCH(
       // PERMESSO requests are just marked in the calendar, user enters hours manually
       if (request.type !== "PERMESSO") {
         const entriesToCreate: TimeEntryData[] = [];
-        let currentDate = new Date(request.startDate);
-        const endDate = new Date(request.endDate);
+        // Walk the range in UTC: workDate is stored as UTC midnight, and local-time
+        // arithmetic (date-fns addDays) preserves the local time-of-day, so the UTC
+        // instant shifts by an hour across a DST transition. That would produce a
+        // 23:00Z row that is a distinct @@unique([userId, workDate]) key from the
+        // UTC-midnight row written by /api/hours for the same calendar day.
+        const currentDate = toUtcMidnight(request.startDate);
+        const endDate = toUtcMidnight(request.endDate);
 
         while (currentDate <= endDate) {
           // Skip weekends and holidays
@@ -104,7 +119,7 @@ export async function PATCH(
               entriesToCreate.push(entryData);
             }
           }
-          currentDate = addDays(currentDate, 1);
+          currentDate.setUTCDate(currentDate.getUTCDate() + 1);
         }
 
         // Transaction to create entries
