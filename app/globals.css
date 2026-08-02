@@ -25,11 +25,14 @@
   --border: 240 5.9% 90%;
   --input: 240 5.9% 90%;
   --ring: 240 5% 64.9%;
-  --chart-1: 217 91% 60%;
-  --chart-2: 173 80% 36%;
-  --chart-3: 38 92% 50%;
-  --chart-4: 262 83% 66%;
-  --chart-5: 350 89% 60%;
+  /* Categorical chart slots — fixed order, CVD-validated against the light
+     surface. Assign by slot, never cycle or recolor by rank. */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --chart-3: #1baf7a;
+  --chart-4: #eda100;
+  --chart-5: #e87ba4;
+  --chart-grid: #e4e4e7;
   --radius: 0.5rem;
 }
 
@@ -55,11 +58,13 @@
   --border: 240 3.7% 15.9%;
   --input: 240 3.7% 15.9%;
   --ring: 240 4.9% 40%;
-  --chart-1: 217 91% 65%;
-  --chart-2: 173 70% 45%;
-  --chart-3: 38 92% 55%;
-  --chart-4: 262 83% 72%;
-  --chart-5: 350 89% 65%;
+  /* Same eight hues re-stepped for the dark surface, validated as a set */
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+  --chart-3: #199e70;
+  --chart-4: #c98500;
+  --chart-5: #d55181;
+  --chart-grid: #27272a;
 }
 
 @theme inline {
@@ -84,11 +89,12 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
-  --color-chart-1: hsl(var(--chart-1));
-  --color-chart-2: hsl(var(--chart-2));
-  --color-chart-3: hsl(var(--chart-3));
-  --color-chart-4: hsl(var(--chart-4));
-  --color-chart-5: hsl(var(--chart-5));
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-chart-grid: var(--chart-grid);
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
