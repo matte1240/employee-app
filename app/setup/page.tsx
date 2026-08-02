@@ -22,7 +22,7 @@ export default async function SetupPage() {
             Benvenuto in Presenze Ivicolors
           </h2>
           <p className="mt-2 text-center text-sm text-muted-foreground">
-            Let&apos;s set up your first administrator account to get started.
+            Configura il primo account amministratore per iniziare.
           </p>
         </div>
         <SetupForm />

@@ -74,7 +74,7 @@ export async function POST(req: NextRequest) {
     console.error("Restore error:", error);
     return NextResponse.json(
       {
-        error: "Failed to restore database",
+        error: "Ripristino del database non riuscito",
         details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
