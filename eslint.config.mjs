@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated Prisma client and tooling scratch space (git worktrees keep
+    // their own .next build output in here)
+    "lib/generated/**",
+    ".claude/**",
   ]),
 ]);
 

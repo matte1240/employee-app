@@ -33,6 +33,10 @@
   --chart-4: #eda100;
   --chart-5: #e87ba4;
   --chart-grid: #e4e4e7;
+  /* Absence types on the team calendar — validated as their own trio */
+  --absence-vacation: #2a78d6;
+  --absence-permesso: #eda100;
+  --absence-sickness: #4a3aa7;
   --radius: 0.5rem;
 }
 
@@ -65,6 +69,9 @@
   --chart-4: #c98500;
   --chart-5: #d55181;
   --chart-grid: #27272a;
+  --absence-vacation: #3987e5;
+  --absence-permesso: #c98500;
+  --absence-sickness: #9085e9;
 }
 
 @theme inline {

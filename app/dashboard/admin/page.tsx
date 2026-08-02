@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import AbsenceCalendar from "@/components/dashboard/admin/absence-calendar";
 import AdminOverview from "@/components/dashboard/admin/overview";
 import PendingRequests from "@/components/dashboard/admin/pending-requests";
 import { PageHeader } from "@/components/layout/page-header";
@@ -29,7 +30,7 @@ export default async function AdminDashboardPage() {
   const lastDayDate = new Date(`${year}-${month.toString().padStart(2, '0')}-${lastDay}T23:59:59.999Z`);
 
   // Run all queries in parallel for better performance
-  const [users, totals, lastEntries] = await Promise.all([
+  const [users, totals, lastEntries, absences] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: "asc" },
       select: {
@@ -54,6 +55,26 @@ export default async function AdminDashboardPage() {
     prisma.timeEntry.groupBy({
       by: ["userId"],
       _max: { workDate: true },
+    }),
+    // Planned absences overlapping the current month
+    prisma.leaveRequest.findMany({
+      where: {
+        status: { in: ["PENDING", "APPROVED"] },
+        startDate: { lte: lastDayDate },
+        endDate: { gte: firstDay },
+      },
+      orderBy: { startDate: "asc" },
+      select: {
+        id: true,
+        userId: true,
+        startDate: true,
+        endDate: true,
+        type: true,
+        status: true,
+        startTime: true,
+        endTime: true,
+        user: { select: { name: true, email: true, image: true } },
+      },
     }),
   ]);
 
@@ -95,6 +116,19 @@ export default async function AdminDashboardPage() {
     lastEntry: lastEntryMap.get(user.id) ?? null,
   }));
 
+  const plannedAbsences = absences.map((a) => ({
+    id: a.id,
+    userId: a.userId,
+    userName: a.user.name ?? a.user.email,
+    userImage: a.user.image,
+    startDate: a.startDate.toISOString().slice(0, 10),
+    endDate: a.endDate.toISOString().slice(0, 10),
+    type: a.type,
+    status: a.status as "PENDING" | "APPROVED",
+    startTime: a.startTime,
+    endTime: a.endTime,
+  }));
+
   return (
     <div>
       <PageHeader
@@ -103,6 +137,10 @@ export default async function AdminDashboardPage() {
       />
       <div className="space-y-8">
         <PendingRequests />
+        <AbsenceCalendar
+          initialAbsences={plannedAbsences}
+          initialMonth={`${year}-${String(month).padStart(2, "0")}`}
+        />
         <AdminOverview users={rows} />
       </div>
     </div>
