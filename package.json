@@ -25,7 +25,6 @@
     "bcryptjs": "^3.0.3",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
-    "date-holidays": "^3.26.5",
     "dotenv": "^16.5.0",
     "exceljs": "^4.4.0",
     "geist": "^1.7.0",
