@@ -12,7 +12,7 @@ const Card = forwardRef<HTMLDivElement, CardProps>(
       <div
         ref={ref}
         className={cn(
-          "rounded-xl border border-border bg-card text-card-foreground shadow-sm",
+          "rounded-lg border border-border bg-card text-card-foreground",
           !noPadding && "p-6",
           className
         )}
