@@ -21,6 +21,8 @@ import CalendarGrid from "./calendar-grid";
 import TimeEntryModal from "./time-entry-modal";
 import RequestLeaveModal from "../employee/request-leave-modal";
 import { useTimesheetData } from "@/hooks/use-timesheet-data";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import type { ModalFormState } from "@/hooks/use-timesheet-data";
 import type {
   TimeEntryDTO,
@@ -74,6 +76,8 @@ export default function TimesheetCalendar({
     userFeatures,
   });
 
+  const toast = useToast();
+  const confirm = useConfirm();
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const contextMenuRef = useRef<HTMLDivElement>(null);
@@ -280,11 +284,17 @@ export default function TimesheetCalendar({
 
   // ──── Delete handler ────
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!data.selectedDate) return;
     const entry = data.entries.find((e) => e.workDate === data.selectedDate);
     if (!entry) return;
-    if (!confirm("Sei sicuro di voler eliminare questo inserimento?")) return;
+    const ok = await confirm({
+      title: "Eliminare l'inserimento?",
+      description: "Le ore registrate per questo giorno verranno rimosse.",
+      confirmLabel: "Elimina",
+      destructive: true,
+    });
+    if (!ok) return;
 
     data.setModalError(null);
     data.startSaving(async () => {
@@ -312,7 +322,13 @@ export default function TimesheetCalendar({
 
   const handleRecalculate = async () => {
     if (!targetUserId) return;
-    if (!confirm("Ricalcolare tutte le ore del mese selezionato in base all'orario ordinario del dipendente?")) return;
+    const ok = await confirm({
+      title: "Ricalcolare le ore del mese?",
+      description:
+        "Tutte le ore del mese selezionato verranno ricalcolate in base all'orario ordinario del dipendente.",
+      confirmLabel: "Ricalcola",
+    });
+    if (!ok) return;
 
     setIsRecalculating(true);
     data.setError(null);
@@ -604,23 +620,29 @@ export default function TimesheetCalendar({
             Malattia
           </button>
           <button
-            onClick={(e) => {
+            onClick={async (e) => {
               e.stopPropagation();
               data.setContextMenu(null);
               const date = data.contextMenu!.date;
               const entry = data.entries.find((e) => e.workDate === date);
               if (!entry) return;
-              if (!confirm("Sei sicuro di voler eliminare questo inserimento?")) return;
+              const ok = await confirm({
+                title: "Eliminare l'inserimento?",
+                description: "Le ore registrate per questo giorno verranno rimosse.",
+                confirmLabel: "Elimina",
+                destructive: true,
+              });
+              if (!ok) return;
               fetch(`/api/hours?id=${entry.id}`, { method: "DELETE" })
                 .then((response) => {
                   if (response.ok) {
                     data.setEntries((current) => current.filter((e) => e.id !== entry.id));
                     setTimeout(() => data.setIsRefetching(true), 200);
                   } else {
-                    alert("Errore nell'eliminazione");
+                    toast.error("Errore nell'eliminazione");
                   }
                 })
-                .catch(() => alert("Errore nell'eliminazione"));
+                .catch(() => toast.error("Errore nell'eliminazione"));
             }}
             className="relative flex w-full cursor-default select-none items-center rounded-sm px-2 py-1.5 text-sm outline-none hover:bg-destructive/10 hover:text-destructive text-destructive"
           >

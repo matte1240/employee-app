@@ -16,6 +16,7 @@ import { downloadBlob } from "@/lib/utils/file-utils";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
 import { Spinner } from "@/components/ui/spinner";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import { LogViewer } from "@/components/dashboard/admin/log-viewer";
 
 interface Backup {
@@ -28,6 +29,7 @@ interface Backup {
 
 export function ManageServer() {
   const router = useRouter();
+  const confirm = useConfirm();
   const [backups, setBackups] = useState<Backup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +48,12 @@ export function ManageServer() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to fetch backups");
+        throw new Error(data.error || "Impossibile recuperare i backup");
       }
 
       setBackups(data.backups || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load backups");
+      setError(err instanceof Error ? err.message : "Impossibile caricare i backup");
       console.error("Error fetching backups:", err);
     }
   }, [router]);
@@ -78,13 +80,13 @@ export function ManageServer() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to create backup");
+        throw new Error(data.error || "Impossibile creare il backup");
       }
 
       setSuccess(`Backup creato con successo: ${data.filename}`);
       await fetchBackups();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create backup");
+      setError(err instanceof Error ? err.message : "Impossibile creare il backup");
       console.error("Error creating backup:", err);
     } finally {
       setLoading(false);
@@ -107,7 +109,7 @@ export function ManageServer() {
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Failed to download backup");
+        throw new Error(data.error || "Impossibile scaricare il backup");
       }
 
       // Download the blob
@@ -116,7 +118,7 @@ export function ManageServer() {
 
       setSuccess(`Backup scaricato: ${filename}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to download backup");
+      setError(err instanceof Error ? err.message : "Impossibile scaricare il backup");
       console.error("Error downloading backup:", err);
     }
   };
@@ -132,11 +134,12 @@ export function ManageServer() {
       return;
     }
 
-    const confirmed = window.confirm(
-      `⚠️ ATTENZIONE: Il ripristino del database sovrascriverà tutti i dati attuali!\n\n` +
-        `Vuoi davvero ripristinare il backup "${file.name}"?\n\n` +
-        `Questa operazione non può essere annullata.`
-    );
+    const confirmed = await confirm({
+      title: "Ripristinare il database?",
+      description: `Il ripristino sovrascriverà tutti i dati attuali con il backup "${file.name}". Questa operazione non può essere annullata.`,
+      confirmLabel: "Ripristina",
+      destructive: true,
+    });
 
     if (!confirmed) {
       event.target.value = ""; // Reset file input
@@ -164,13 +167,13 @@ export function ManageServer() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to restore backup");
+        throw new Error(data.error || "Impossibile ripristinare il backup");
       }
 
       setSuccess(`Database ripristinato con successo da: ${file.name}`);
       await fetchBackups();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to restore backup");
+      setError(err instanceof Error ? err.message : "Impossibile ripristinare il backup");
       console.error("Error restoring backup:", err);
     } finally {
       setLoading(false);

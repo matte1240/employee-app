@@ -3,19 +3,29 @@
 import { useState, useEffect } from "react";
 import { format } from "date-fns";
 import { it } from "date-fns/locale";
-import { 
-  CheckCircle, 
-  XCircle, 
-  Edit, 
-  Trash2, 
-  Clock, 
-  Calendar, 
+import {
+  CheckCircle,
+  XCircle,
+  Edit,
+  Trash2,
+  Clock,
+  Calendar,
   AlertCircle,
-  Loader2,
   Save,
-  X
+  X,
+  Inbox,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useToast } from "@/components/ui/toast";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { useNotifications } from "@/components/layout/notifications";
+import { LeaveTypeBadge } from "@/components/dashboard/shared/badges";
 import { LeaveType } from "@/types/models";
 
 type LeaveRequest = {
@@ -35,6 +45,9 @@ type LeaveRequest = {
 };
 
 export default function PendingRequests() {
+  const toast = useToast();
+  const confirm = useConfirm();
+  const notifications = useNotifications();
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -68,11 +81,16 @@ export default function PendingRequests() {
 
       if (res.ok) {
         setRequests((prev) => prev.filter((req) => req.id !== id));
+        toast.success(
+          status === "APPROVED" ? "Richiesta approvata" : "Richiesta rifiutata"
+        );
+        notifications.refresh();
       } else {
-        alert("Failed to update request status");
+        toast.error("Impossibile aggiornare la richiesta");
       }
     } catch (error) {
       console.error("Error updating request", error);
+      toast.error("Errore di connessione");
     }
   };
 
@@ -105,19 +123,25 @@ export default function PendingRequests() {
         await fetchRequests();
         setEditingId(null);
         setEditForm({});
+        toast.success("Richiesta aggiornata");
       } else {
-        const error = await res.text();
-        alert(`Failed to update request: ${error}`);
+        toast.error("Impossibile aggiornare la richiesta");
       }
     } catch (error) {
       console.error("Error updating request", error);
-      alert("Error updating request");
+      toast.error("Errore di connessione");
     }
   };
 
   const deleteRequest = async (id: string) => {
-    if (!confirm("Sei sicuro di voler eliminare questa richiesta?")) return;
-    
+    const ok = await confirm({
+      title: "Eliminare la richiesta?",
+      description: "L'operazione non può essere annullata.",
+      confirmLabel: "Elimina",
+      destructive: true,
+    });
+    if (!ok) return;
+
     try {
       const res = await fetch(`/api/requests/${id}`, {
         method: "DELETE",
@@ -125,50 +149,62 @@ export default function PendingRequests() {
 
       if (res.ok) {
         setRequests((prev) => prev.filter((req) => req.id !== id));
+        toast.success("Richiesta eliminata");
+        notifications.refresh();
       } else {
-        alert("Failed to delete request");
+        toast.error("Impossibile eliminare la richiesta");
       }
     } catch (error) {
       console.error("Error deleting request", error);
+      toast.error("Errore di connessione");
     }
   };
 
-  if (isLoading) return (
-    <div className="flex items-center justify-center p-8">
-      <Loader2 className="h-8 w-8 animate-spin text-primary" />
-    </div>
-  );
-  
-  if (requests.length === 0) return null;
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center p-8">
+        <Spinner size="lg" />
+      </div>
+    );
+  }
+
+  if (requests.length === 0) {
+    return (
+      <EmptyState
+        icon={Inbox}
+        title="Nessuna richiesta in attesa"
+        description="Le nuove richieste di ferie e permessi compariranno qui."
+      />
+    );
+  }
 
   return (
-    <div className="rounded-xl border border-border bg-card p-5 shadow-sm animate-in fade-in slide-in-from-bottom-4 duration-500">
-      <div className="flex items-center gap-2 mb-4">
-        <AlertCircle className="h-5 w-5 text-primary" />
+    <div className="rounded-lg border border-border bg-card p-5">
+      <div className="mb-4 flex items-center gap-2">
+        <AlertCircle className="h-5 w-5 text-warning" />
         <h2 className="text-lg font-semibold text-foreground">
           Richieste in Attesa
         </h2>
-        <span className="ml-auto rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+        <span className="ml-auto rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground">
           {requests.length}
         </span>
       </div>
-      
+
       <div className="space-y-3">
         {requests.map((req) => (
           <div
             key={req.id}
-            className="rounded-lg border border-border bg-muted/30 p-3 transition-all hover:bg-muted/50"
+            className="rounded-lg border border-border bg-muted/30 p-3 transition-colors hover:bg-muted/50"
           >
             {editingId === req.id ? (
               <div className="space-y-4 animate-in fade-in duration-200">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground">
+                    <Label className="text-xs text-muted-foreground">
                       Data Inizio
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       type="date"
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                       value={editForm.startDate || ""}
                       onChange={(e) =>
                         setEditForm({ ...editForm, startDate: e.target.value })
@@ -176,12 +212,11 @@ export default function PendingRequests() {
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-xs font-medium text-muted-foreground">
+                    <Label className="text-xs text-muted-foreground">
                       Data Fine
-                    </label>
-                    <input
+                    </Label>
+                    <Input
                       type="date"
-                      className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
                       value={editForm.endDate || ""}
                       onChange={(e) =>
                         setEditForm({ ...editForm, endDate: e.target.value })
@@ -190,37 +225,33 @@ export default function PendingRequests() {
                     />
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-muted-foreground">
-                    Tipo
-                  </label>
-                  <select
-                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                  <Label className="text-xs text-muted-foreground">Tipo</Label>
+                  <Select
                     value={editForm.type || ""}
                     onChange={(e) =>
-                      setEditForm({ 
-                        ...editForm, 
+                      setEditForm({
+                        ...editForm,
                         type: e.target.value as LeaveType,
-                        endDate: e.target.value === "PERMESSO" ? editForm.startDate : editForm.endDate 
+                        endDate: e.target.value === "PERMESSO" ? editForm.startDate : editForm.endDate
                       })
                     }
                   >
                     <option value="VACATION">Ferie</option>
                     <option value="PERMESSO">Permesso</option>
                     <option value="SICKNESS">Malattia</option>
-                  </select>
+                  </Select>
                 </div>
-                
+
                 {editForm.type === "PERMESSO" && (
                   <div className="grid grid-cols-2 gap-4 animate-in slide-in-from-top-2">
                     <div className="space-y-2">
-                      <label className="text-xs font-medium text-muted-foreground">
+                      <Label className="text-xs text-muted-foreground">
                         Ora Inizio
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         type="time"
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         value={editForm.startTime || ""}
                         onChange={(e) =>
                           setEditForm({ ...editForm, startTime: e.target.value })
@@ -228,12 +259,11 @@ export default function PendingRequests() {
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="text-xs font-medium text-muted-foreground">
+                      <Label className="text-xs text-muted-foreground">
                         Ora Fine
-                      </label>
-                      <input
+                      </Label>
+                      <Input
                         type="time"
-                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                         value={editForm.endTime || ""}
                         onChange={(e) =>
                           setEditForm({ ...editForm, endTime: e.target.value })
@@ -242,13 +272,13 @@ export default function PendingRequests() {
                     </div>
                   </div>
                 )}
-                
+
                 <div className="space-y-2">
-                  <label className="text-xs font-medium text-muted-foreground">
+                  <Label className="text-xs text-muted-foreground">
                     Motivazione
-                  </label>
-                  <textarea
-                    className="flex min-h-[60px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 resize-none"
+                  </Label>
+                  <Textarea
+                    className="resize-none"
                     rows={2}
                     value={editForm.reason || ""}
                     onChange={(e) =>
@@ -256,22 +286,16 @@ export default function PendingRequests() {
                     }
                   />
                 </div>
-                
+
                 <div className="flex gap-2 pt-2">
-                  <button
-                    onClick={() => saveEdit(req.id)}
-                    className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-4 py-2"
-                  >
-                    <Save className="mr-2 h-4 w-4" />
+                  <Button onClick={() => saveEdit(req.id)}>
+                    <Save />
                     Salva
-                  </button>
-                  <button
-                    onClick={cancelEdit}
-                    className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-9 px-4 py-2"
-                  >
-                    <X className="mr-2 h-4 w-4" />
+                  </Button>
+                  <Button variant="outline" onClick={cancelEdit}>
+                    <X />
                     Annulla
-                  </button>
+                  </Button>
                 </div>
               </div>
             ) : (
@@ -281,16 +305,9 @@ export default function PendingRequests() {
                     <p className="font-semibold text-foreground">
                       {req.user.name || req.user.email}
                     </p>
-                    <span className={cn(
-                      "inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium",
-                      req.type === "VACATION" && "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
-                      req.type === "SICKNESS" && "bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400",
-                      req.type === "PERMESSO" && "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
-                    )}>
-                      {req.type === "VACATION" ? "Ferie" : req.type === "SICKNESS" ? "Malattia" : "Permesso"}
-                    </span>
+                    <LeaveTypeBadge type={req.type} />
                   </div>
-                  
+
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Calendar className="h-3.5 w-3.5" />
                     <span>
@@ -307,45 +324,52 @@ export default function PendingRequests() {
                       </>
                     )}
                   </div>
-                  
+
                   {req.reason && (
-                    <p className="text-xs text-muted-foreground italic mt-1">
+                    <p className="mt-1 text-xs italic text-muted-foreground">
                       &quot;{req.reason}&quot;
                     </p>
                   )}
                 </div>
-                
+
                 <div className="flex flex-wrap gap-2">
-                  <button
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8"
                     onClick={() => startEdit(req)}
-                    className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-8 w-8 p-0"
                     title="Modifica"
+                    aria-label="Modifica richiesta"
                   >
-                    <Edit className="h-4 w-4" />
-                  </button>
-                  <button
+                    <Edit />
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="h-8 bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500/90 dark:hover:bg-emerald-500"
                     onClick={() => handleAction(req.id, "APPROVED")}
-                    className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-emerald-100 text-emerald-700 hover:bg-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:hover:bg-emerald-900/50 h-8 px-3"
-                    title="Approva"
                   >
-                    <CheckCircle className="mr-1.5 h-4 w-4" />
+                    <CheckCircle />
                     Approva
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-8 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => handleAction(req.id, "REJECTED")}
-                    className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-rose-100 text-rose-700 hover:bg-rose-200 dark:bg-rose-900/30 dark:text-rose-400 dark:hover:bg-rose-900/50 h-8 px-3"
-                    title="Rifiuta"
                   >
-                    <XCircle className="mr-1.5 h-4 w-4" />
+                    <XCircle />
                     Rifiuta
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    className="h-8 w-8 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
                     onClick={() => deleteRequest(req.id)}
-                    className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 h-8 w-8 p-0"
                     title="Elimina"
+                    aria-label="Elimina richiesta"
                   >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                    <Trash2 />
+                  </Button>
                 </div>
               </div>
             )}

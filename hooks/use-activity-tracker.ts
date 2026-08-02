@@ -70,8 +70,7 @@ export function useActivityTracker() {
         if (updateIntervalRef.current) clearInterval(updateIntervalRef.current);
         if (checkIntervalRef.current) clearInterval(checkIntervalRef.current);
 
-        // Show alert and redirect to login
-        alert("Your session has expired due to inactivity. Please log in again.");
+        // Redirect to login — the login page shows the "session expired" banner
         router.push("/?expired=true");
       }
     }, CHECK_INTERVAL);
