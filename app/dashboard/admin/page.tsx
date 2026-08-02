@@ -2,6 +2,7 @@ import { getAuthSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import AdminOverview from "@/components/dashboard/admin/overview";
 import PendingRequests from "@/components/dashboard/admin/pending-requests";
+import { PageHeader } from "@/components/layout/page-header";
 import type { User } from "@/types/models";
 
 type UserAggregate = User & {
@@ -95,11 +96,15 @@ export default async function AdminDashboardPage() {
   }));
 
   return (
-    <div className="space-y-8">
-      <div>
+    <div>
+      <PageHeader
+        title="Panoramica"
+        description="Richieste da approvare e ore lavorate del mese corrente."
+      />
+      <div className="space-y-8">
         <PendingRequests />
+        <AdminOverview users={rows} />
       </div>
-      <AdminOverview users={rows} />
     </div>
   );
 }

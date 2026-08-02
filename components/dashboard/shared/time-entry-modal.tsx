@@ -1,14 +1,21 @@
 "use client";
 
 import { format } from "date-fns";
+import { it } from "date-fns/locale";
 import {
-  XCircle,
   AlertCircle,
   Sun,
   Stethoscope,
   Briefcase,
-  Loader2,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { TIME_OPTIONS } from "@/lib/utils/time-utils";
 import type { ModalFormState } from "@/hooks/use-timesheet-data";
 import type { LeaveRequestDTO } from "@/types/models";
@@ -58,42 +65,30 @@ export default function TimeEntryModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4 overflow-y-auto"
-      onClick={onClose}
-    >
-      <div
-        className="w-full max-w-lg my-8 rounded-xl border border-border bg-card shadow-2xl flex flex-col max-h-[90vh] overflow-hidden animate-in fade-in zoom-in duration-200"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <form onSubmit={onSubmit} className="flex flex-col min-h-0 flex-1">
-          {/* Header */}
-          <div className="flex items-center justify-between bg-primary px-6 py-4 flex-shrink-0">
-            <h2 className="text-lg font-semibold text-primary-foreground">
-              {selectedDate &&
-                format(new Date(`${selectedDate}T12:00:00`), "EEEE, MMM d, yyyy")}
-            </h2>
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-lg p-1 text-primary-foreground/80 transition hover:bg-primary-foreground/20 hover:text-primary-foreground"
-            >
-              <XCircle className="h-5 w-5" />
-            </button>
-          </div>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <DialogClose onClose={onClose} />
+      <form onSubmit={onSubmit}>
+        <DialogHeader>
+          <DialogTitle className="capitalize">
+            {selectedDate &&
+              format(new Date(`${selectedDate}T12:00:00`), "EEEE d MMMM yyyy", {
+                locale: it,
+              })}
+          </DialogTitle>
+        </DialogHeader>
 
-          {/* Error banner */}
-          {modalError && (
-            <div className="mx-6 mt-4 rounded-lg border border-destructive/50 bg-destructive/10 p-3 flex-shrink-0">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="h-5 w-5 text-destructive flex-shrink-0" />
-                <p className="text-sm font-medium text-destructive">{modalError}</p>
-              </div>
+        {/* Error banner */}
+        {modalError && (
+          <div className="mb-4 rounded-lg border border-destructive/50 bg-destructive/10 p-3">
+            <div className="flex items-center gap-2">
+              <AlertCircle className="h-5 w-5 flex-shrink-0 text-destructive" />
+              <p className="text-sm font-medium text-destructive">{modalError}</p>
             </div>
-          )}
+          </div>
+        )}
 
-          {/* Body */}
-          <div className="space-y-5 p-6 pb-5 overflow-y-auto flex-1">
+        {/* Body */}
+        <div className="space-y-5">
             {/* Day type selector */}
             <label className="flex flex-col gap-2">
               <span className="text-sm font-semibold text-foreground">Tipo di giornata</span>
@@ -301,47 +296,41 @@ export default function TimeEntryModal({
             </label>
           </div>
 
-          {/* Footer */}
-          <div className="flex gap-3 border-t border-border bg-muted/50 px-6 py-4 pt-6 rounded-b-xl flex-shrink-0">
-            {hasExistingEntry && (
-              <button
-                type="button"
-                onClick={onDelete}
-                disabled={isSaving}
-                className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-destructive bg-background hover:bg-destructive hover:text-destructive-foreground h-10 px-4 py-2 text-destructive"
-              >
-                {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : "Elimina"}
-              </button>
-            )}
-            <button
+        <DialogFooter>
+          {hasExistingEntry && (
+            <Button
               type="button"
-              onClick={onClose}
-              className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 border border-input bg-background hover:bg-accent hover:text-accent-foreground h-10 px-4 py-2 flex-1"
+              variant="outline"
+              onClick={onDelete}
+              disabled={isSaving}
+              className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:mr-auto"
             >
-              Annulla
-            </button>
-            <button
-              type="submit"
-              disabled={
-                isSaving ||
-                (modalForm.dayType === "normal" &&
-                  calculatedHours.totalWorked === 0 &&
-                  calculatedHours.permesso === 0 &&
-                  calculatedHours.permesso104 === 0)
-              }
-              className="inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-10 px-4 py-2 flex-1 shadow-md"
-            >
-              {isSaving ? (
-                <><Loader2 className="mr-2 h-4 w-4 animate-spin" />Salvataggio...</>
-              ) : modalForm.dayType === "ferie" ? "Salva Ferie"
+              Elimina
+            </Button>
+          )}
+          <Button type="button" variant="outline" onClick={onClose}>
+            Annulla
+          </Button>
+          <Button
+            type="submit"
+            loading={isSaving}
+            disabled={
+              modalForm.dayType === "normal" &&
+              calculatedHours.totalWorked === 0 &&
+              calculatedHours.permesso === 0 &&
+              calculatedHours.permesso104 === 0
+            }
+          >
+            {isSaving
+              ? "Salvataggio..."
+              : modalForm.dayType === "ferie" ? "Salva Ferie"
                 : modalForm.dayType === "malattia" ? "Salva Malattia"
                 : modalForm.dayType === "paternity" ? "Salva Paternità"
                 : "Salva"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </form>
+    </Dialog>
   );
 }
 

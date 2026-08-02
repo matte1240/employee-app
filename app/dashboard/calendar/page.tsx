@@ -8,6 +8,7 @@ import TimesheetCalendar from "@/components/dashboard/shared/timesheet-calendar"
 import UserSelector from "@/components/dashboard/shared/user-selector";
 import { serializeTimeEntry } from "@/lib/utils/serialization";
 import { getUserSchedules } from "@/lib/utils/schedule-utils.server";
+import { PageHeader } from "@/components/layout/page-header";
 
 type PrismaEntry = {
   id: string;
@@ -159,6 +160,15 @@ export default async function CalendarPage({
 
   return (
     <div>
+      <PageHeader
+        title="Calendario"
+        description={
+          isAdmin
+            ? `Ore di ${targetUserName}`
+            : "Registra le tue ore di lavoro giorno per giorno."
+        }
+      />
+
       {isAdmin && (
         <UserSelector users={users} selectedUserId={targetUserId} />
       )}

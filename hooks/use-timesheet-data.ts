@@ -138,8 +138,6 @@ export function useTimesheetData({
     x: number; y: number; date: string; visible: boolean;
   } | null>(null);
 
-  // Month picker
-  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
 
   // ──── Fetching ────
 
@@ -258,24 +256,6 @@ export function useTimesheetData({
 
   useEffect(() => {
     if (!isModalOpen) prevDayTypeRef.current = "normal";
-  }, [isModalOpen]);
-
-  // Block body scroll when modal is open
-  useEffect(() => {
-    if (isModalOpen) {
-      const scrollY = window.scrollY;
-      document.body.style.position = "fixed";
-      document.body.style.top = `-${scrollY}px`;
-      document.body.style.width = "100%";
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.position = "";
-        document.body.style.top = "";
-        document.body.style.width = "";
-        document.body.style.overflow = "";
-        window.scrollTo(0, scrollY);
-      };
-    }
   }, [isModalOpen]);
 
   // ──── Derived data ────
@@ -447,7 +427,6 @@ export function useTimesheetData({
 
     // Calendar
     calendarDays, entriesByDay, holidayMap,
-    isMonthPickerOpen, setIsMonthPickerOpen,
 
     // Context menu
     contextMenu, setContextMenu,

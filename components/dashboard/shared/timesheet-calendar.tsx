@@ -2,12 +2,9 @@
 
 import { useRef, useState } from "react";
 import { addMonths, format, getDay, isSameMonth, startOfMonth } from "date-fns";
-import { it } from "date-fns/locale";
-import { Logo } from "@/components/ui/logo";
 import {
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
   Calendar as CalendarIcon,
   Clock,
   Briefcase,
@@ -15,7 +12,8 @@ import {
   Stethoscope,
   RefreshCw,
 } from "lucide-react";
-import LogoutButton from "@/components/auth/logout-button";
+import { Button } from "@/components/ui/button";
+import { MonthPicker } from "@/components/ui/month-picker";
 import StatsCard from "./stats-card";
 import CalendarGrid from "./calendar-grid";
 import TimeEntryModal from "./time-entry-modal";
@@ -40,7 +38,8 @@ type EmployeeDashboardProps = {
   initialRequests?: LeaveRequestDTO[];
   initialSchedules?: WorkingScheduleDTO[];
   initialCanWorkSunday?: boolean;
-  userName: string;
+  /** Kept for call-site compatibility; the page header now shows the user */
+  userName?: string;
   hideHeader?: boolean;
   hideStats?: boolean;
   targetUserId?: string;
@@ -57,8 +56,6 @@ export default function TimesheetCalendar({
   initialRequests,
   initialSchedules,
   initialCanWorkSunday,
-  userName,
-  hideHeader = false,
   hideStats = false,
   targetUserId,
   onEntrySaved,
@@ -81,13 +78,6 @@ export default function TimesheetCalendar({
   const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
   const [isRecalculating, setIsRecalculating] = useState(false);
   const contextMenuRef = useRef<HTMLDivElement>(null);
-
-  // ──── Year/month picker constants ────
-  const currentYear = new Date().getFullYear();
-  const startYear = currentYear - 3;
-  const endYear = currentYear + 3;
-  const years = Array.from({ length: endYear - startYear + 1 }, (_, i) => startYear + i).reverse();
-  const months = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
 
   // ──── Day click handler ────
 
@@ -410,28 +400,7 @@ export default function TimesheetCalendar({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Header */}
-      {!hideHeader && (
-        <header className="border-b border-border bg-card shadow-sm">
-          <div className="mx-auto flex max-w-7xl items-center justify-between px-4 sm:px-6 py-4">
-            <div className="flex items-center gap-6">
-              <Logo className="h-9 w-auto" />
-              <div className="hidden sm:block">
-                <h1 className="text-lg font-semibold text-foreground">
-                  Benvenuto, {userName.split(" ")[0] ?? userName}
-                </h1>
-                <p className="text-sm text-muted-foreground">Gestisci le tue ore di lavoro</p>
-              </div>
-            </div>
-            <LogoutButton />
-          </div>
-        </header>
-      )}
-
-      <div className={cn(
-        "flex flex-col gap-6",
-        hideHeader ? "w-full pb-8" : "mx-auto w-full max-w-7xl px-4 sm:px-6 py-8"
-      )}>
+      <div className="flex w-full flex-col gap-6 pb-8">
         {/* Stats cards */}
         {!hideStats && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 order-2 sm:order-1">
@@ -464,91 +433,48 @@ export default function TimesheetCalendar({
           <div className="border-b border-border px-4 sm:px-6 py-4 bg-muted/30">
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="relative z-20">
-                <button
-                  type="button"
-                  onClick={() => data.setIsMonthPickerOpen(!data.isMonthPickerOpen)}
-                  className="flex items-center gap-2 text-lg font-semibold text-foreground hover:text-primary transition-colors capitalize"
-                >
-                  <span>{format(data.currentMonth, "MMMM yyyy", { locale: it })}</span>
-                  <ChevronDown className={cn("h-5 w-5 text-muted-foreground transition-transform duration-200", data.isMonthPickerOpen && "rotate-180")} />
-                </button>
+                <MonthPicker
+                  value={format(data.currentMonth, "yyyy-MM")}
+                  onChange={(value) =>
+                    data.setCurrentMonth(new Date(`${value}-01T12:00:00`))
+                  }
+                />
                 {data.isFetching && (
                   <p className="absolute -bottom-5 left-0 text-[10px] text-muted-foreground animate-pulse">Aggiornamento...</p>
-                )}
-
-                {data.isMonthPickerOpen && (
-                  <>
-                    <div className="fixed inset-0 z-10" onClick={() => data.setIsMonthPickerOpen(false)} />
-                    <div className="absolute top-full left-0 mt-2 w-72 rounded-lg border border-border bg-popover p-4 shadow-lg animate-in fade-in zoom-in-95 duration-100 z-30">
-                      <select
-                        value={data.currentMonth.getFullYear()}
-                        onChange={(e) => {
-                          const newDate = new Date(data.currentMonth);
-                          newDate.setFullYear(parseInt(e.target.value));
-                          data.setCurrentMonth(newDate);
-                        }}
-                        className="mb-4 w-full rounded-md border border-input bg-background px-3 py-2 text-sm font-medium text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {years.map((year) => (
-                          <option key={year} value={year}>{year}</option>
-                        ))}
-                      </select>
-                      <div className="grid grid-cols-3 gap-2">
-                        {months.map((month, idx) => (
-                          <button
-                            key={idx}
-                            onClick={() => {
-                              const newDate = new Date(data.currentMonth);
-                              newDate.setMonth(idx);
-                              data.setCurrentMonth(newDate);
-                              data.setIsMonthPickerOpen(false);
-                            }}
-                            className={cn(
-                              "rounded-md px-2 py-2 text-sm font-medium transition-colors",
-                              idx === data.currentMonth.getMonth()
-                                ? "bg-primary text-primary-foreground shadow-sm"
-                                : "hover:bg-accent hover:text-accent-foreground text-muted-foreground"
-                            )}
-                          >
-                            {month}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
                 )}
               </div>
               <div className="flex items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
                 {isAdmin && targetUserId && (
-                  <button
+                  <Button
                     type="button"
+                    variant="outline"
                     onClick={handleRecalculate}
                     disabled={isRecalculating}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/40 h-9 px-3 sm:px-4 py-2 mr-1 shadow-sm"
+                    className="h-9"
                     title="Ricalcola ore del mese in base all'orario ordinario"
                   >
-                    <RefreshCw className={cn("h-4 w-4", isRecalculating && "animate-spin")} />
+                    <RefreshCw className={cn(isRecalculating && "animate-spin")} />
                     <span className="hidden sm:inline">{isRecalculating ? "Ricalcolo..." : "Ricalcola Ore"}</span>
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
                   type="button"
                   onClick={() => setIsRequestModalOpen(true)}
-                  className="inline-flex items-center justify-center rounded-lg text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 bg-primary text-primary-foreground hover:bg-primary/90 h-9 px-3 sm:px-4 py-2 mr-2 shadow-md hover:shadow-lg hover:-translate-y-0.5"
+                  className="h-9"
                 >
                   <span className="sm:hidden">Ferie</span>
                   <span className="hidden sm:inline">Richiedi Ferie</span>
-                </button>
-                <div className="flex items-center gap-1 bg-card p-1 rounded-lg border border-border shadow-sm">
-                  <button type="button" onClick={() => data.setCurrentMonth((m) => addMonths(m, -1))} className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-8 w-8 text-muted-foreground">
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button type="button" onClick={() => data.setCurrentMonth(startOfMonth(new Date()))} className="inline-flex items-center justify-center rounded-md text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-accent hover:text-accent-foreground h-8 px-3 text-foreground">
+                </Button>
+                <div className="flex items-center gap-1 rounded-lg border border-border bg-card p-1">
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label="Mese precedente" onClick={() => data.setCurrentMonth((m) => addMonths(m, -1))}>
+                    <ChevronLeft />
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" className="h-8" onClick={() => data.setCurrentMonth(startOfMonth(new Date()))}>
                     Oggi
-                  </button>
-                  <button type="button" onClick={() => data.setCurrentMonth((m) => addMonths(m, 1))} className="inline-flex items-center justify-center rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 hover:bg-accent hover:text-accent-foreground h-8 w-8 text-muted-foreground">
-                    <ChevronRight className="h-4 w-4" />
-                  </button>
+                  </Button>
+                  <Button type="button" variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" aria-label="Mese successivo" onClick={() => data.setCurrentMonth((m) => addMonths(m, 1))}>
+                    <ChevronRight />
+                  </Button>
                 </div>
               </div>
             </div>

@@ -46,10 +46,6 @@ export default function MobileNav({
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    setSheetOpen(false);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!sheetOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSheetOpen(false);
@@ -162,6 +158,7 @@ export default function MobileNav({
                   <Link
                     key={link.href}
                     href={link.href}
+                    onClick={() => setSheetOpen(false)}
                     className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                   >
                     <Icon className="h-4 w-4" aria-hidden />
@@ -171,6 +168,7 @@ export default function MobileNav({
               })}
               <Link
                 href="/dashboard/profile"
+                onClick={() => setSheetOpen(false)}
                 className="flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <User className="h-4 w-4" aria-hidden />

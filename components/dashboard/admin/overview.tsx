@@ -1,12 +1,24 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Search, UserCog, Users } from "lucide-react";
 import type { User } from "@/types/models";
-import { 
-  UserCog 
-} from "lucide-react";
-import { cn } from "@/lib/utils";
+import { Avatar } from "@/components/ui/avatar";
+import { buttonVariants } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Input } from "@/components/ui/input";
+import { TablePagination } from "@/components/ui/pagination";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { RoleBadge } from "@/components/dashboard/shared/badges";
+import { useDataTable } from "@/hooks/use-data-table";
 
 type UserAggregate = User & {
   regularHours: number;
@@ -23,111 +35,145 @@ type AdminOverviewProps = {
 export default function AdminOverview({ users }: AdminOverviewProps) {
   const router = useRouter();
 
+  const table = useDataTable(users, {
+    searchKeys: ["name", "email"],
+    initialSort: { key: "name", direction: "asc" },
+    pageSize: 10,
+  });
+
+  const sortProps = (key: keyof UserAggregate) => ({
+    sortable: true,
+    sortDirection: table.sortKey === key ? table.sortDirection : null,
+    onSort: () => table.toggleSort(key),
+  });
+
+  const openCalendar = (userId: string) => {
+    router.push(`/dashboard/calendar?userId=${userId}`);
+  };
+
   return (
-    <div className="flex flex-col gap-8">
-      {/* Users Table */}
-      <div className="rounded-lg border border-border bg-card text-card-foreground shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">Utenti e Ore Lavorate</h2>
-          <Link
-            href="/dashboard/users"
-            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md text-primary-foreground bg-primary hover:bg-primary/90 transition-colors shadow-sm"
-          >
-            <UserCog className="h-4 w-4 mr-2" />
+    <div className="overflow-hidden rounded-lg border border-border bg-card text-card-foreground">
+      <div className="flex flex-col gap-4 border-b border-border px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="text-lg font-semibold text-foreground">
+          Utenti e Ore Lavorate
+        </h2>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={table.search}
+              onChange={(e) => table.setSearch(e.target.value)}
+              placeholder="Cerca utente..."
+              className="w-48 pl-9 sm:w-56"
+              aria-label="Cerca utenti"
+            />
+          </div>
+          <Link href="/dashboard/users" className={buttonVariants()}>
+            <UserCog />
             Gestisci Utenti
           </Link>
         </div>
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-border">
-            <thead className="bg-muted/50">
-              <tr>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+      {table.filteredTotal === 0 ? (
+        <EmptyState
+          icon={Users}
+          title="Nessun utente trovato"
+          description={
+            table.search
+              ? `Nessun risultato per "${table.search}".`
+              : "Gli utenti registrati compariranno qui."
+          }
+          className="m-4"
+        />
+      ) : (
+        <>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead {...sortProps("name")} className="pl-6">
                   Utente
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider hidden md:table-cell">
+                </TableHead>
+                <TableHead {...sortProps("email")} className="hidden md:table-cell">
                   Email
-                </th>
-                <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider hidden md:table-cell">
+                </TableHead>
+                <TableHead {...sortProps("role")} className="hidden md:table-cell">
                   Ruolo
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                </TableHead>
+                <TableHead {...sortProps("regularHours")} className="text-right">
                   Ore Totali
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Ore Straordinarie
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Ore Perm/Ferie
-                </th>
-                <th scope="col" className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                  Ore Malattia
-                </th>
-              </tr>
-            </thead>
-            <tbody className="bg-card divide-y divide-border">
-              {users.map((user) => {
+                </TableHead>
+                <TableHead {...sortProps("overtimeHours")} className="text-right">
+                  Straordinari
+                </TableHead>
+                <TableHead className="text-right">Perm/Ferie</TableHead>
+                <TableHead {...sortProps("sicknessHours")} className="pr-6 text-right">
+                  Malattia
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {table.rows.map((user) => {
                 const totalUserHours = user.regularHours + user.overtimeHours;
                 return (
-                  <tr 
-                    key={user.id} 
-                    onClick={() => router.push(`/dashboard/calendar?userId=${user.id}`)}
-                    className="hover:bg-muted/50 transition-colors cursor-pointer"
+                  <TableRow
+                    key={user.id}
+                    onClick={() => openCalendar(user.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        openCalendar(user.id);
+                      }
+                    }}
+                    tabIndex={0}
+                    role="link"
+                    aria-label={`Apri il calendario di ${user.name ?? user.email}`}
+                    className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
                   >
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center">
-                        <div className="relative flex-shrink-0 h-10 w-10 rounded-full bg-muted flex items-center justify-center overflow-hidden">
-                          <span className="text-muted-foreground font-semibold text-sm">
-                            {(user.name || user.email || "?").charAt(0).toUpperCase()}
-                          </span>
-                        </div>
-                        <div className="ml-4">
-                          <div className="text-sm font-medium text-foreground">
-                            {user.name || "N/A"}
-                          </div>
-                        </div>
+                    <TableCell className="whitespace-nowrap pl-6">
+                      <div className="flex items-center gap-3">
+                        <Avatar
+                          src={user.image}
+                          name={user.name ?? user.email}
+                        />
+                        <span className="text-sm font-medium">
+                          {user.name || "N/A"}
+                        </span>
                       </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap hidden md:table-cell">
-                      <div className="text-sm text-muted-foreground">{user.email}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap hidden md:table-cell">
-                      <span className={cn(
-                        "px-2 inline-flex text-xs leading-5 font-semibold rounded-full",
-                        user.role === "ADMIN"
-                          ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400"
-                          : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400"
-                      )}>
-                        {user.role === "ADMIN" ? "Amministratore" : "Dipendente"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="text-sm font-semibold text-foreground">
-                        {totalUserHours.toFixed(1)}h
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="text-sm text-orange-600 dark:text-orange-400 font-medium">
-                        {user.overtimeHours.toFixed(1)}h
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="text-sm text-purple-600 dark:text-purple-400 font-medium">
-                        {(user.permessoHours + user.vacationHours).toFixed(1)}h
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right">
-                      <div className="text-sm text-red-600 dark:text-red-400 font-medium">
-                        {user.sicknessHours.toFixed(1)}h
-                      </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-sm text-muted-foreground md:table-cell">
+                      {user.email}
+                    </TableCell>
+                    <TableCell className="hidden whitespace-nowrap md:table-cell">
+                      <RoleBadge role={user.role} />
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right text-sm font-semibold">
+                      {totalUserHours.toFixed(1)}h
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right text-sm font-medium text-amber-600 dark:text-amber-400">
+                      {user.overtimeHours.toFixed(1)}h
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap text-right text-sm font-medium text-violet-600 dark:text-violet-400">
+                      {(user.permessoHours + user.vacationHours).toFixed(1)}h
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap pr-6 text-right text-sm font-medium text-red-600 dark:text-red-400">
+                      {user.sicknessHours.toFixed(1)}h
+                    </TableCell>
+                  </TableRow>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
-      </div>
+            </TableBody>
+          </Table>
+          <div className="px-6 pb-2">
+            <TablePagination
+              page={table.page}
+              pageCount={table.pageCount}
+              total={table.filteredTotal}
+              onPageChange={table.setPage}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }
