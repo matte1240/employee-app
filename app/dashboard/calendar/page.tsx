@@ -7,6 +7,8 @@ import { getAuthSession } from "@/lib/auth";
 import TimesheetCalendar from "@/components/dashboard/shared/timesheet-calendar";
 import UserSelector from "@/components/dashboard/shared/user-selector";
 import { serializeTimeEntry } from "@/lib/utils/serialization";
+import { getUserSchedules } from "@/lib/utils/schedule-utils.server";
+import { PageHeader } from "@/components/layout/page-header";
 
 type PrismaEntry = {
   id: string;
@@ -114,29 +116,68 @@ export default async function CalendarPage({
     }
   }
 
-  // Fetch entries for the target user
-  const entries = (await prisma.timeEntry.findMany({
-    where: {
-      userId: targetUserId,
-      workDate: {
-        gte: startOfMonth(now),
-        lte: endOfMonth(now),
-      },
-    },
-    select: querySelect,
-    orderBy: { workDate: "asc" },
-  })) as PrismaEntry[];
+  // Fetch entries, leave requests and schedules for the target user in
+  // parallel — the client previously refetched all three on mount
+  const [entries, leaveRequests, schedules, targetUserFlags] =
+    await Promise.all([
+      prisma.timeEntry.findMany({
+        where: {
+          userId: targetUserId,
+          workDate: {
+            gte: startOfMonth(now),
+            lte: endOfMonth(now),
+          },
+        },
+        select: querySelect,
+        orderBy: { workDate: "asc" },
+      }) as Promise<PrismaEntry[]>,
+      prisma.leaveRequest.findMany({
+        where: { userId: targetUserId },
+        include: { user: { select: { name: true, email: true } } },
+        orderBy: { createdAt: "desc" },
+      }),
+      getUserSchedules(targetUserId),
+      prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: { canWorkSunday: true },
+      }),
+    ]);
 
   const plain = entries.map(serializeTimeEntry);
+  const plainRequests = leaveRequests.map((r) => ({
+    id: r.id,
+    userId: r.userId,
+    startDate: r.startDate.toISOString(),
+    endDate: r.endDate.toISOString(),
+    type: r.type,
+    status: r.status,
+    reason: r.reason,
+    startTime: r.startTime,
+    endTime: r.endTime,
+    createdAt: r.createdAt.toISOString(),
+    user: r.user,
+  }));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+    <div>
+      <PageHeader
+        title="Calendario"
+        description={
+          isAdmin
+            ? `Ore di ${targetUserName}`
+            : "Registra le tue ore di lavoro giorno per giorno."
+        }
+      />
+
       {isAdmin && (
         <UserSelector users={users} selectedUserId={targetUserId} />
       )}
-      
+
       <TimesheetCalendar
         initialEntries={plain}
+        initialRequests={plainRequests}
+        initialSchedules={schedules.length > 0 ? schedules : undefined}
+        initialCanWorkSunday={targetUserFlags?.canWorkSunday ?? false}
         userName={targetUserName}
         hideHeader={true}
         targetUserId={isAdmin ? targetUserId : undefined}

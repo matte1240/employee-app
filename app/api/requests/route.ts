@@ -23,7 +23,10 @@ const createRequestSchema = z.object({
 
 interface LeaveRequestWhereClause {
   userId?: string;
-  status?: "PENDING" | "APPROVED" | "REJECTED";
+  status?: "PENDING" | "APPROVED" | "REJECTED" | { in: ("PENDING" | "APPROVED" | "REJECTED")[] };
+  // Overlap with a date range: starts before the range ends and ends after it starts
+  startDate?: { lte: Date };
+  endDate?: { gte: Date };
 }
 
 export async function POST(req: Request) {
@@ -158,8 +161,22 @@ export async function GET(req: Request) {
   }
   // If admin and no userId, show all (or filter by status)
 
-  if (statusParam && (statusParam === "PENDING" || statusParam === "APPROVED" || statusParam === "REJECTED")) {
+  if (statusParam === "SCHEDULED") {
+    // Everything that still counts as planned time off
+    where.status = { in: ["PENDING", "APPROVED"] };
+  } else if (statusParam && (statusParam === "PENDING" || statusParam === "APPROVED" || statusParam === "REJECTED")) {
     where.status = statusParam;
+  }
+
+  // Optional date-range filter (YYYY-MM-DD), matching any request that
+  // overlaps the range rather than only those fully inside it
+  const fromParam = searchParams.get("from");
+  const toParam = searchParams.get("to");
+  if (fromParam && /^\d{4}-\d{2}-\d{2}$/.test(fromParam)) {
+    where.endDate = { gte: new Date(`${fromParam}T00:00:00.000Z`) };
+  }
+  if (toParam && /^\d{4}-\d{2}-\d{2}$/.test(toParam)) {
+    where.startDate = { lte: new Date(`${toParam}T23:59:59.999Z`) };
   }
 
   const requests = await prisma.leaveRequest.findMany({

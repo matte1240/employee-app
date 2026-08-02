@@ -91,8 +91,6 @@ export async function POST(
   const filePath = path.join(uploadDir, filename);
 
   try {
-    console.log(`[Upload] Preparing to write to: ${uploadDir}`);
-    
     await mkdir(uploadDir, { recursive: true });
 
     // Process image with Sharp: Resize to 500x500 cover, convert to WebP
@@ -104,18 +102,7 @@ export async function POST(
       .webp({ quality: 80 })
       .toBuffer();
 
-    console.log(`[Upload] Original size: ${buffer.length}, Processed size: ${processedBuffer.length}`);
-    console.log(`[Upload] File path: ${filePath}`);
-
     await writeFile(filePath, processedBuffer);
-
-    // Verify write
-    if (fs.existsSync(filePath)) {
-      console.log(`[Upload] File successfully written: ${filePath}`);
-      console.log(`[Upload] Directory contents:`, fs.readdirSync(uploadDir));
-    } else {
-      console.error(`[Upload] CRITICAL: File not found after write: ${filePath}`);
-    }
 
     const imageUrl = `/uploads/${filename}`;
 
@@ -137,7 +124,6 @@ export async function POST(
         // Check if file exists before trying to delete
         if (fs.existsSync(oldImagePath)) {
           await unlink(oldImagePath);
-          console.log(`[Upload] Deleted old image: ${oldImagePath}`);
         }
       } catch (error) {
         console.warn(`[Upload] Failed to delete old image:`, error);

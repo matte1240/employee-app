@@ -98,7 +98,7 @@ export async function GET(req: NextRequest) {
     console.error("Backups API error:", error);
     return NextResponse.json(
       {
-        error: "Failed to process request",
+        error: "Elaborazione della richiesta non riuscita",
         details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }
@@ -128,7 +128,7 @@ export async function POST() {
     console.error("Backup error:", error);
     return NextResponse.json(
       {
-        error: "Failed to create backup",
+        error: "Creazione del backup non riuscita",
         details: error instanceof Error ? error.message : "Unknown error",
       },
       { status: 500 }

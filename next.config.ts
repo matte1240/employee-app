@@ -5,7 +5,12 @@ const nextConfig: NextConfig = {
   /* config options here */
   output: 'standalone', // Required for Docker deployment
   turbopack: {}, // Enable Turbopack explicitly
-  
+
+  experimental: {
+    optimizePackageImports: ['lucide-react'],
+  },
+
+
   // Security headers
   async headers() {
     return [

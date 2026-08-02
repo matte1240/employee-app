@@ -1,7 +1,9 @@
 import { getAuthSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import AbsenceCalendar from "@/components/dashboard/admin/absence-calendar";
 import AdminOverview from "@/components/dashboard/admin/overview";
 import PendingRequests from "@/components/dashboard/admin/pending-requests";
+import { PageHeader } from "@/components/layout/page-header";
 import type { User } from "@/types/models";
 
 type UserAggregate = User & {
@@ -28,7 +30,7 @@ export default async function AdminDashboardPage() {
   const lastDayDate = new Date(`${year}-${month.toString().padStart(2, '0')}-${lastDay}T23:59:59.999Z`);
 
   // Run all queries in parallel for better performance
-  const [users, totals, lastEntries] = await Promise.all([
+  const [users, totals, lastEntries, absences] = await Promise.all([
     prisma.user.findMany({
       orderBy: { createdAt: "asc" },
       select: {
@@ -54,6 +56,26 @@ export default async function AdminDashboardPage() {
       by: ["userId"],
       _max: { workDate: true },
     }),
+    // Planned absences overlapping the current month
+    prisma.leaveRequest.findMany({
+      where: {
+        status: { in: ["PENDING", "APPROVED"] },
+        startDate: { lte: lastDayDate },
+        endDate: { gte: firstDay },
+      },
+      orderBy: { startDate: "asc" },
+      select: {
+        id: true,
+        userId: true,
+        startDate: true,
+        endDate: true,
+        type: true,
+        status: true,
+        startTime: true,
+        endTime: true,
+        user: { select: { name: true, email: true, image: true } },
+      },
+    }),
   ]);
 
   const regularHoursMap = new Map<string, number>();
@@ -69,8 +91,6 @@ export default async function AdminDashboardPage() {
       const permessoHours = row._sum.permessoHours ? parseFloat(row._sum.permessoHours.toString()) : 0;
       const sicknessHours = row._sum.sicknessHours ? parseFloat(row._sum.sicknessHours.toString()) : 0;
       const vacationHours = row._sum.vacationHours ? parseFloat(row._sum.vacationHours.toString()) : 0;
-
-      console.log(`[SERVER] userId: ${row.userId}, hoursWorked: ${regularHours}, overtime: ${overtimeHours}, permesso: ${permessoHours}, sickness: ${sicknessHours}, vacation: ${vacationHours}`);
 
       // hoursWorked already contains only regular hours (max 8 per day)
       regularHoursMap.set(row.userId, regularHours);
@@ -96,12 +116,33 @@ export default async function AdminDashboardPage() {
     lastEntry: lastEntryMap.get(user.id) ?? null,
   }));
 
+  const plannedAbsences = absences.map((a) => ({
+    id: a.id,
+    userId: a.userId,
+    userName: a.user.name ?? a.user.email,
+    userImage: a.user.image,
+    startDate: a.startDate.toISOString().slice(0, 10),
+    endDate: a.endDate.toISOString().slice(0, 10),
+    type: a.type,
+    status: a.status as "PENDING" | "APPROVED",
+    startTime: a.startTime,
+    endTime: a.endTime,
+  }));
+
   return (
-    <div className="space-y-8">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-8">
+    <div>
+      <PageHeader
+        title="Panoramica"
+        description="Richieste da approvare e ore lavorate del mese corrente."
+      />
+      <div className="space-y-8">
         <PendingRequests />
+        <AbsenceCalendar
+          initialAbsences={plannedAbsences}
+          initialMonth={`${year}-${String(month).padStart(2, "0")}`}
+        />
+        <AdminOverview users={rows} />
       </div>
-      <AdminOverview users={rows} />
     </div>
   );
 }

@@ -58,6 +58,11 @@ export const INITIAL_MODAL_FORM: ModalFormState = {
 
 type UseTimesheetDataOptions = {
   initialEntries: TimeEntryDTO[];
+  /** Server-fetched leave requests: skips the initial client fetch */
+  initialRequests?: LeaveRequestDTO[];
+  /** Server-fetched schedules: skips the initial client fetch */
+  initialSchedules?: WorkingScheduleDTO[];
+  initialCanWorkSunday?: boolean;
   targetUserId?: string;
   isAdmin?: boolean;
   onEntrySaved?: (updatedEntries: TimeEntryDTO[]) => void;
@@ -81,6 +86,9 @@ export function calculateOverlap(start1: string, end1: string, start2: string, e
 
 export function useTimesheetData({
   initialEntries,
+  initialRequests,
+  initialSchedules,
+  initialCanWorkSunday,
   targetUserId,
   isAdmin = false,
   onEntrySaved,
@@ -92,10 +100,23 @@ export function useTimesheetData({
   const [error, setError] = useState<string | null>(null);
   const [isSaving, startSaving] = useTransition();
   const hasFetched = useRef(false);
+  // Skip the initial client fetch when the server already provided the data.
+  // Stores the userId the seed belongs to (null = no seed) so the guards
+  // stay idempotent under React strict-mode double effects.
+  const requestsSeededFor = useRef<string | null>(
+    initialRequests !== undefined ? (targetUserId ?? "me") : null
+  );
+  const schedulesSeededFor = useRef<string | null>(
+    initialSchedules !== undefined ? (targetUserId ?? "me") : null
+  );
 
   // User working schedules
-  const [userSchedules, setUserSchedules] = useState<WorkingScheduleDTO[]>([]);
-  const [canWorkSunday, setCanWorkSunday] = useState(false);
+  const [userSchedules, setUserSchedules] = useState<WorkingScheduleDTO[]>(
+    initialSchedules ?? []
+  );
+  const [canWorkSunday, setCanWorkSunday] = useState(
+    initialCanWorkSunday ?? false
+  );
   const scheduleMap = useMemo(
     () => new Map(userSchedules.map((s) => [s.dayOfWeek, s])),
     [userSchedules]
@@ -106,7 +127,9 @@ export function useTimesheetData({
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [modalError, setModalError] = useState<string | null>(null);
   const [isRefetching, setIsRefetching] = useState(false);
-  const [requests, setRequests] = useState<LeaveRequestDTO[]>([]);
+  const [requests, setRequests] = useState<LeaveRequestDTO[]>(
+    initialRequests ?? []
+  );
   const [modalForm, setModalForm] = useState<ModalFormState>(INITIAL_MODAL_FORM);
   const prevDayTypeRef = useRef<ModalFormState["dayType"]>("normal");
 
@@ -115,8 +138,6 @@ export function useTimesheetData({
     x: number; y: number; date: string; visible: boolean;
   } | null>(null);
 
-  // Month picker
-  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
 
   // ──── Fetching ────
 
@@ -161,8 +182,15 @@ export function useTimesheetData({
     return () => controller.abort();
   }, [fetchEntries, onEntrySaved]);
 
-  // Fetch leave requests
+  // Fetch leave requests (skipped on mount when server-seeded)
   useEffect(() => {
+    if (
+      requestsSeededFor.current === (targetUserId ?? "me") &&
+      !isRefetching
+    ) {
+      return;
+    }
+    requestsSeededFor.current = null;
     const fetchRequests = async () => {
       try {
         const res = await fetch(`/api/requests?${targetUserId ? `userId=${targetUserId}` : ""}`);
@@ -172,8 +200,11 @@ export function useTimesheetData({
     fetchRequests();
   }, [targetUserId, isRefetching]);
 
-  // Fetch user schedules
+  // Fetch user schedules (skipped on mount when server-seeded)
   useEffect(() => {
+    if (schedulesSeededFor.current === (targetUserId ?? "me")) {
+      return;
+    }
     const fetchSchedules = async () => {
       try {
         const url = targetUserId
@@ -225,24 +256,6 @@ export function useTimesheetData({
 
   useEffect(() => {
     if (!isModalOpen) prevDayTypeRef.current = "normal";
-  }, [isModalOpen]);
-
-  // Block body scroll when modal is open
-  useEffect(() => {
-    if (isModalOpen) {
-      const scrollY = window.scrollY;
-      document.body.style.position = "fixed";
-      document.body.style.top = `-${scrollY}px`;
-      document.body.style.width = "100%";
-      document.body.style.overflow = "hidden";
-      return () => {
-        document.body.style.position = "";
-        document.body.style.top = "";
-        document.body.style.width = "";
-        document.body.style.overflow = "";
-        window.scrollTo(0, scrollY);
-      };
-    }
   }, [isModalOpen]);
 
   // ──── Derived data ────
@@ -414,7 +427,6 @@ export function useTimesheetData({
 
     // Calendar
     calendarDays, entriesByDay, holidayMap,
-    isMonthPickerOpen, setIsMonthPickerOpen,
 
     // Context menu
     contextMenu, setContextMenu,

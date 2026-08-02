@@ -20,6 +20,8 @@ const createUserSchema = z.object({
   email: z.string().email("Invalid email address"),
   role: z.enum(["EMPLOYEE", "ADMIN"]),
   password: passwordSchema.optional(),
+  hasPermesso104: z.boolean().optional().default(false),
+  hasPaternityLeave: z.boolean().optional().default(false),
 });
 
 export async function POST(request: Request) {
@@ -33,7 +35,8 @@ export async function POST(request: Request) {
       return handleZodError(parsed.error);
     }
 
-    const { name, email, role, password } = parsed.data;
+    const { name, email, role, password, hasPermesso104, hasPaternityLeave } =
+      parsed.data;
 
     // Check if user already exists
     const existingUser = await findUserByEmail(email);
@@ -63,6 +66,8 @@ export async function POST(request: Request) {
         email,
         passwordHash,
         role,
+        hasPermesso104,
+        hasPaternityLeave,
       },
       select: {
         id: true,

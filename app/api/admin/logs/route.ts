@@ -100,7 +100,7 @@ export async function GET(req: NextRequest) {
   } catch (error) {
     console.error("Error reading audit logs:", error);
     return NextResponse.json(
-      { error: "Failed to read audit logs" },
+      { error: "Lettura dei log non riuscita" },
       { status: 500 }
     );
   }

@@ -15,7 +15,18 @@ import {
 import { downloadBlob } from "@/lib/utils/file-utils";
 import { Card } from "@/components/ui/card";
 import { Alert } from "@/components/ui/alert";
-import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { PageHeader } from "@/components/layout/page-header";
 import { LogViewer } from "@/components/dashboard/admin/log-viewer";
 
 interface Backup {
@@ -28,6 +39,7 @@ interface Backup {
 
 export function ManageServer() {
   const router = useRouter();
+  const confirm = useConfirm();
   const [backups, setBackups] = useState<Backup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +58,12 @@ export function ManageServer() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to fetch backups");
+        throw new Error(data.error || "Impossibile recuperare i backup");
       }
 
       setBackups(data.backups || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load backups");
+      setError(err instanceof Error ? err.message : "Impossibile caricare i backup");
       console.error("Error fetching backups:", err);
     }
   }, [router]);
@@ -78,13 +90,13 @@ export function ManageServer() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to create backup");
+        throw new Error(data.error || "Impossibile creare il backup");
       }
 
       setSuccess(`Backup creato con successo: ${data.filename}`);
       await fetchBackups();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create backup");
+      setError(err instanceof Error ? err.message : "Impossibile creare il backup");
       console.error("Error creating backup:", err);
     } finally {
       setLoading(false);
@@ -107,7 +119,7 @@ export function ManageServer() {
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Failed to download backup");
+        throw new Error(data.error || "Impossibile scaricare il backup");
       }
 
       // Download the blob
@@ -116,7 +128,7 @@ export function ManageServer() {
 
       setSuccess(`Backup scaricato: ${filename}`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to download backup");
+      setError(err instanceof Error ? err.message : "Impossibile scaricare il backup");
       console.error("Error downloading backup:", err);
     }
   };
@@ -132,11 +144,12 @@ export function ManageServer() {
       return;
     }
 
-    const confirmed = window.confirm(
-      `⚠️ ATTENZIONE: Il ripristino del database sovrascriverà tutti i dati attuali!\n\n` +
-        `Vuoi davvero ripristinare il backup "${file.name}"?\n\n` +
-        `Questa operazione non può essere annullata.`
-    );
+    const confirmed = await confirm({
+      title: "Ripristinare il database?",
+      description: `Il ripristino sovrascriverà tutti i dati attuali con il backup "${file.name}". Questa operazione non può essere annullata.`,
+      confirmLabel: "Ripristina",
+      destructive: true,
+    });
 
     if (!confirmed) {
       event.target.value = ""; // Reset file input
@@ -164,13 +177,13 @@ export function ManageServer() {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Failed to restore backup");
+        throw new Error(data.error || "Impossibile ripristinare il backup");
       }
 
       setSuccess(`Database ripristinato con successo da: ${file.name}`);
       await fetchBackups();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to restore backup");
+      setError(err instanceof Error ? err.message : "Impossibile ripristinare il backup");
       console.error("Error restoring backup:", err);
     } finally {
       setLoading(false);
@@ -189,18 +202,13 @@ export function ManageServer() {
   };
 
   return (
-    <div className="min-h-screen bg-background py-8 px-4">
-      <div className="max-w-6xl mx-auto">
+    <div>
+      <PageHeader
+        title="Gestione Server"
+        description="Backup del database e log di audit."
+      />
+      <div className="space-y-6">
         <Card>
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <Database className="w-6 h-6 text-primary" />
-            </div>
-            <h1 className="text-3xl font-bold text-foreground">
-              Gestione Server
-            </h1>
-          </div>
-
           {/* Alerts */}
           {error && (
             <Alert variant="error" className="mb-6" title="Errore">{error}</Alert>
@@ -212,38 +220,38 @@ export function ManageServer() {
 
           {/* Actions */}
           <div className="mb-8 space-y-4">
-            <h2 className="text-xl font-semibold text-foreground mb-4 flex items-center gap-2">
-              <HardDrive className="w-5 h-5 text-muted-foreground" />
+            <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-foreground">
+              <HardDrive className="h-5 w-5 text-muted-foreground" />
               Azioni Database
             </h2>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {/* Create Backup */}
-              <div className="border border-border rounded-xl p-6 bg-card hover:bg-muted/50 transition-colors">
-                <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
-                  <Download className="w-4 h-4 text-primary" />
+              <div className="rounded-lg border border-border p-5">
+                <h3 className="mb-2 flex items-center gap-2 font-medium text-foreground">
+                  <Download className="h-4 w-4 text-muted-foreground" />
                   Crea Backup
                 </h3>
-                <p className="text-sm text-muted-foreground mb-4">
+                <p className="mb-4 text-sm text-muted-foreground">
                   Crea un dump completo del database PostgreSQL
                 </p>
-                <button
+                <Button
                   onClick={handleCreateBackup}
-                  disabled={loading}
-                  className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold py-2 px-4 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  loading={loading}
+                  className="w-full"
                 >
-                  {loading ? <Spinner size="sm" /> : <Download className="w-4 h-4" />}
+                  {!loading && <Download />}
                   {loading ? "Creazione in corso..." : "Crea Backup"}
-                </button>
+                </Button>
               </div>
 
               {/* Restore Backup */}
-              <div className="border border-border rounded-xl p-6 bg-card hover:bg-muted/50 transition-colors">
-                <h3 className="font-semibold text-foreground mb-2 flex items-center gap-2">
-                  <Upload className="w-4 h-4 text-destructive" />
+              <div className="rounded-lg border border-border p-5">
+                <h3 className="mb-2 flex items-center gap-2 font-medium text-foreground">
+                  <Upload className="h-4 w-4 text-destructive" />
                   Ripristina Database
                 </h3>
-                <p className="text-sm text-muted-foreground mb-4">
+                <p className="mb-4 text-sm text-muted-foreground">
                   Carica un file .sql per ripristinare il database
                 </p>
                 <label className="block cursor-pointer">
@@ -252,11 +260,11 @@ export function ManageServer() {
                     accept=".sql"
                     onChange={handleRestoreBackup}
                     disabled={loading}
-                    className="block w-full text-sm text-muted-foreground file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-destructive/10 file:text-destructive hover:file:bg-destructive/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    className="block w-full cursor-pointer text-sm text-muted-foreground file:mr-4 file:rounded-md file:border-0 file:bg-destructive/10 file:px-4 file:py-2 file:text-sm file:font-medium file:text-destructive hover:file:bg-destructive/20 disabled:cursor-not-allowed disabled:opacity-50"
                   />
                 </label>
-                <p className="text-xs text-destructive mt-2 flex items-center gap-1">
-                  <AlertTriangle className="w-3 h-3" />
+                <p className="mt-2 flex items-center gap-1 text-xs text-destructive">
+                  <AlertTriangle className="h-3 w-3" />
                   Attenzione: questa operazione sovrascriverà tutti i dati!
                 </p>
               </div>
@@ -265,75 +273,63 @@ export function ManageServer() {
 
           {/* Backups List */}
           <div>
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-xl font-semibold text-foreground flex items-center gap-2">
-                <FileText className="w-5 h-5 text-muted-foreground" />
+            <div className="mb-4 flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+                <FileText className="h-5 w-5 text-muted-foreground" />
                 Backup Disponibili ({backups.length})
               </h2>
-              <button
-                onClick={fetchBackups}
-                className="text-primary hover:text-primary/80 font-medium text-sm flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-4 h-4" />
+              <Button variant="ghost" size="sm" onClick={fetchBackups}>
+                <RefreshCw />
                 Aggiorna Lista
-              </button>
+              </Button>
             </div>
 
             {backups.length === 0 ? (
-              <div className="text-center py-12 border-2 border-dashed border-border rounded-xl bg-muted/30">
-                <Database className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-50" />
-                <p className="text-muted-foreground font-medium">Nessun backup disponibile</p>
-                <p className="text-sm text-muted-foreground mt-1">
-                  Crea il primo backup usando il pulsante sopra
-                </p>
-              </div>
+              <EmptyState
+                icon={Database}
+                title="Nessun backup disponibile"
+                description="Crea il primo backup usando il pulsante sopra."
+              />
             ) : (
-              <div className="overflow-hidden rounded-xl border border-border bg-card">
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-border">
-                    <thead className="bg-muted/50">
-                      <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Nome File
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Dimensione
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Data Creazione
-                        </th>
-                        <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
-                          Azioni
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-card divide-y divide-border">
-                      {backups.map((backup) => (
-                        <tr key={backup.filename} className="hover:bg-muted/50 transition-colors">
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-foreground flex items-center gap-2">
-                            <FileText className="w-4 h-4 text-muted-foreground" />
+              <div className="overflow-hidden rounded-lg border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Nome File</TableHead>
+                      <TableHead>Dimensione</TableHead>
+                      <TableHead>Data Creazione</TableHead>
+                      <TableHead className="text-right">Azioni</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {backups.map((backup) => (
+                      <TableRow key={backup.filename}>
+                        <TableCell className="whitespace-nowrap text-sm font-medium">
+                          <span className="flex items-center gap-2">
+                            <FileText className="h-4 w-4 text-muted-foreground" />
                             {backup.filename}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
-                            {backup.sizeFormatted}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
-                            {formatDate(backup.created)}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                            <button
-                              onClick={() => handleDownloadBackup(backup.filename)}
-                              className="text-primary hover:text-primary/80 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                            >
-                              <Download className="w-4 h-4" />
-                              Scarica
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                          </span>
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                          {backup.sizeFormatted}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-sm text-muted-foreground">
+                          {formatDate(backup.created)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDownloadBackup(backup.filename)}
+                          >
+                            <Download />
+                            Scarica
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
               </div>
             )}
           </div>
@@ -341,14 +337,10 @@ export function ManageServer() {
 
         {/* Audit Logs */}
         <Card>
-          <div className="flex items-center gap-3 mb-6">
-            <div className="p-2 bg-primary/10 rounded-lg">
-              <ScrollText className="w-6 h-6 text-primary" />
-            </div>
-            <h2 className="text-2xl font-bold text-foreground">
-              Log di Audit
-            </h2>
-          </div>
+          <h2 className="mb-6 flex items-center gap-2 text-lg font-semibold text-foreground">
+            <ScrollText className="h-5 w-5 text-muted-foreground" />
+            Log di Audit
+          </h2>
           <LogViewer />
         </Card>
       </div>
