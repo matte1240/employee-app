@@ -1,27 +1,41 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { format } from "date-fns";
+import { it } from "date-fns/locale";
 import type { User } from "@/types/models";
-import { 
-  Shield,
-  User as UserIcon
-} from "lucide-react";
-import { cn } from "@/lib/utils";
-import { Card } from "@/components/ui/card";
+import { Camera, Shield, User as UserIcon } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
+import { Avatar } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/components/ui/toast";
+import { PageHeader } from "@/components/layout/page-header";
+import { RoleBadge } from "@/components/dashboard/shared/badges";
 
 type EmployeeProfileProps = {
   user: User;
 };
 
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
 export default function EmployeeProfile({ user }: EmployeeProfileProps) {
+  const router = useRouter();
+  const toast = useToast();
+
   const [isEditingPassword, setIsEditingPassword] = useState(false);
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [isUpdating, startUpdating] = useTransition();
+
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
 
   const handlePasswordChange = (e: React.FormEvent) => {
     e.preventDefault();
@@ -54,6 +68,7 @@ export default function EmployeeProfile({ user }: EmployeeProfileProps) {
         }
 
         setSuccess("Password cambiata con successo!");
+        toast.success("Password aggiornata");
         setIsEditingPassword(false);
         setNewPassword("");
         setConfirmPassword("");
@@ -64,159 +79,215 @@ export default function EmployeeProfile({ user }: EmployeeProfileProps) {
     });
   };
 
+  const handleImageSelected = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // allow re-picking the same file
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast.error("Il file deve essere un'immagine");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast.error("Immagine troppo grande (max 5MB)");
+      return;
+    }
+
+    const localPreview = URL.createObjectURL(file);
+    setPreview(localPreview);
+    setIsUploading(true);
+
+    try {
+      const formData = new FormData();
+      formData.append("image", file);
+
+      const response = await fetch(`/api/users/${user.id}/image`, {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setPreview(null);
+        toast.error(data.error || "Caricamento non riuscito");
+        return;
+      }
+
+      toast.success("Foto profilo aggiornata");
+      // Refresh so the sidebar avatar (read server-side) updates too
+      router.refresh();
+    } catch (err) {
+      console.error(err);
+      setPreview(null);
+      toast.error("Errore durante il caricamento");
+    } finally {
+      setIsUploading(false);
+      URL.revokeObjectURL(localPreview);
+    }
+  };
+
   return (
-    <div className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-8">
-      {/* Profile Header */}
-      <div className="bg-card rounded-xl shadow-sm border border-border overflow-hidden mb-6">
-        <div className="bg-gradient-to-r from-primary/80 to-primary h-32"></div>
-        <div className="px-6 pb-6">
-          <div className="flex items-end -mt-16 mb-4">
-            <div className="relative flex h-32 w-32 items-center justify-center rounded-full bg-background shadow-lg border-4 border-background overflow-hidden">
-              <div className="flex h-full w-full items-center justify-center bg-muted">
-                <span className="text-5xl font-bold text-muted-foreground">
-                  {(user.name || user.email).charAt(0).toUpperCase()}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">{user.name || "N/A"}</h1>
-            <p className="text-muted-foreground">{user.email}</p>
-            <div className="mt-2">
-              <span className={cn(
-                "inline-flex items-center px-3 py-1 rounded-full text-sm font-semibold",
-                user.role === "ADMIN"
-                  ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
-                  : "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
-              )}>
-                {user.role === "ADMIN" ? "Amministratore" : "Dipendente"}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+    <div>
+      <PageHeader
+        title="Profilo"
+        description="I tuoi dati account e le impostazioni di sicurezza."
+      />
 
-      {/* Success/Error Messages */}
-      {success && (
-        <Alert variant="success" className="mb-6">{success}</Alert>
-      )}
-
-      {error && (
-        <Alert variant="error" className="mb-6">{error}</Alert>
-      )}
-
-      {/* Profile Information */}
-      <Card className="mb-6">
-        <h2 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
-          <UserIcon className="w-5 h-5 text-muted-foreground" />
-          Informazioni Profilo
-        </h2>
-        <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-          <div>
-            <dt className="text-sm font-medium text-muted-foreground">Nome completo</dt>
-            <dd className="mt-1 text-sm text-foreground">{user.name || "N/A"}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-muted-foreground">Email</dt>
-            <dd className="mt-1 text-sm text-foreground">{user.email}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-muted-foreground">Ruolo</dt>
-            <dd className="mt-1 text-sm text-foreground">{user.role === "ADMIN" ? "Amministratore" : "Dipendente"}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-medium text-muted-foreground">Data registrazione</dt>
-            <dd className="mt-1 text-sm text-foreground">
-              {format(new Date(user.createdAt), "dd MMMM yyyy")}
-            </dd>
-          </div>
-        </dl>
-      </Card>
-
-      {/* Security Section */}
-      <Card>
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-              <Shield className="w-5 h-5 text-muted-foreground" />
-              Sicurezza
-            </h2>
-            <p className="text-sm text-muted-foreground mt-1">Gestisci la tua password</p>
-          </div>
-          {!isEditingPassword && (
-            <button
-              onClick={() => setIsEditingPassword(true)}
-              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-primary-foreground bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors cursor-pointer"
-            >
-              Cambia Password
-            </button>
-          )}
-        </div>
-
-        {isEditingPassword && (
-          <form onSubmit={handlePasswordChange} className="border-t border-border pt-4 space-y-4">
-            <div>
-              <label htmlFor="newPassword" className="block text-sm font-medium text-foreground">
-                Nuova Password
-              </label>
-              <input
-                type="password"
-                id="newPassword"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                placeholder="Minimo 8 caratteri"
+      <div className="space-y-6">
+        <Card>
+          <div className="flex flex-col items-center gap-5 sm:flex-row sm:items-center">
+            <div className="relative">
+              <Avatar
+                src={preview ?? user.image}
+                name={user.name ?? user.email}
+                size="xl"
               />
-            </div>
-
-            <div>
-              <label htmlFor="confirmPassword" className="block text-sm font-medium text-foreground">
-                Conferma Password
-              </label>
-              <input
-                type="password"
-                id="confirmPassword"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                className="mt-1 block w-full rounded-lg border border-input bg-background px-3 py-2 text-foreground placeholder-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
-                placeholder="Ripeti la password"
-              />
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                type="submit"
-                disabled={isUpdating}
-                className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-primary-foreground bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
-              >
-                {isUpdating ? "Salvataggio..." : "Salva Password"}
-              </button>
-              <button
+              <Button
                 type="button"
-                onClick={() => {
-                  setIsEditingPassword(false);
-                  setNewPassword("");
-                  setConfirmPassword("");
-                  setError(null);
-                }}
-                className="inline-flex items-center px-4 py-2 border border-input text-sm font-medium rounded-lg text-foreground bg-background hover:bg-muted focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-colors cursor-pointer"
+                size="icon"
+                variant="secondary"
+                onClick={() => fileInputRef.current?.click()}
+                loading={isUploading}
+                aria-label="Cambia foto profilo"
+                className="absolute -bottom-1 -right-1 h-8 w-8 rounded-full border border-border shadow-sm"
               >
-                Annulla
-              </button>
+                {!isUploading && <Camera />}
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageSelected}
+                className="hidden"
+              />
             </div>
-          </form>
-        )}
 
-        {!isEditingPassword && (
-          <div className="border-t border-border pt-4">
-            <p className="text-sm text-muted-foreground">
-              Password configurata. Usa il pulsante sopra per cambiarla.
-            </p>
+            <div className="text-center sm:text-left">
+              <h2 className="text-xl font-semibold">{user.name || "N/A"}</h2>
+              <p className="text-sm text-muted-foreground">{user.email}</p>
+              <div className="mt-2 flex justify-center sm:justify-start">
+                <RoleBadge role={user.role} />
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">
+                JPG, PNG o WebP, fino a 5MB.
+              </p>
+            </div>
           </div>
-        )}
-      </Card>
+        </Card>
+
+        {success && <Alert variant="success">{success}</Alert>}
+        {error && <Alert variant="error">{error}</Alert>}
+
+        <Card>
+          <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+            <UserIcon className="h-5 w-5 text-muted-foreground" />
+            Informazioni Profilo
+          </h2>
+          <dl className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div>
+              <dt className="text-sm text-muted-foreground">Nome completo</dt>
+              <dd className="mt-1 text-sm">{user.name || "N/A"}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">Email</dt>
+              <dd className="mt-1 text-sm">{user.email}</dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">Ruolo</dt>
+              <dd className="mt-1 text-sm">
+                {user.role === "ADMIN" ? "Amministratore" : "Dipendente"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-sm text-muted-foreground">
+                Data registrazione
+              </dt>
+              <dd className="mt-1 text-sm">
+                {format(new Date(user.createdAt), "d MMMM yyyy", { locale: it })}
+              </dd>
+            </div>
+          </dl>
+        </Card>
+
+        <Card>
+          <div className="mb-4 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="flex items-center gap-2 text-lg font-semibold">
+                <Shield className="h-5 w-5 text-muted-foreground" />
+                Sicurezza
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Gestisci la tua password
+              </p>
+            </div>
+            {!isEditingPassword && (
+              <Button onClick={() => setIsEditingPassword(true)}>
+                Cambia Password
+              </Button>
+            )}
+          </div>
+
+          {isEditingPassword ? (
+            <form
+              onSubmit={handlePasswordChange}
+              className="space-y-4 border-t border-border pt-4"
+            >
+              <div className="space-y-2">
+                <Label htmlFor="newPassword">Nuova Password</Label>
+                <Input
+                  type="password"
+                  id="newPassword"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  placeholder="Minimo 8 caratteri"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Conferma Password</Label>
+                <Input
+                  type="password"
+                  id="confirmPassword"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  minLength={8}
+                  placeholder="Ripeti la password"
+                />
+              </div>
+
+              <div className="flex gap-3">
+                <Button type="submit" loading={isUpdating}>
+                  {isUpdating ? "Salvataggio..." : "Salva Password"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setIsEditingPassword(false);
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    setError(null);
+                  }}
+                >
+                  Annulla
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <div className="border-t border-border pt-4">
+              <p className="text-sm text-muted-foreground">
+                Password configurata. Usa il pulsante sopra per cambiarla.
+              </p>
+            </div>
+          )}
+        </Card>
+      </div>
     </div>
   );
 }
