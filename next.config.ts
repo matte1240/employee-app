@@ -1,6 +1,22 @@
 import type { NextConfig } from "next";
 import withPWA from "@ducanh2912/next-pwa";
 
+/**
+ * Extra image origins allowed by the Content-Security-Policy.
+ *
+ * Branding assets normally live in `public/branding/`, which `'self'` already
+ * covers. Deployments that serve their logo from a CDN list those hosts here as
+ * a space-separated value, e.g.
+ *   BRAND_IMAGE_HOSTS="https://cdn.customer.com"
+ *
+ * Read at build time: changing it requires rebuilding the image, unlike the
+ * rest of the branding configuration.
+ */
+const brandImageHosts = (process.env.BRAND_IMAGE_HOSTS ?? "")
+  .split(/\s+/)
+  .filter(Boolean)
+  .join(" ");
+
 const nextConfig: NextConfig = {
   /* config options here */
   output: 'standalone', // Required for Docker deployment
@@ -23,7 +39,7 @@ const nextConfig: NextConfig = {
               "default-src 'self'",
               "script-src 'self' 'unsafe-inline'",
               "style-src 'self' 'unsafe-inline'",
-              "img-src 'self' data: blob:",
+              `img-src 'self' data: blob:${brandImageHosts ? ` ${brandImageHosts}` : ""}`,
               "font-src 'self'",
               "connect-src 'self'",
               "frame-ancestors 'none'",
@@ -57,7 +73,7 @@ export default withPWA({
     cleanupOutdatedCaches: true,
     runtimeCaching: [
       {
-        urlPattern: /\/icon-.*\.png|apple-touch-icon.*\.png|favicon.*\.png|logo40.*\.(png|svg)/,
+        urlPattern: /\/(branding|brand-assets)\/.*\.(png|svg|ico)/,
         handler: "StaleWhileRevalidate",
         options: {
           cacheName: "app-icons",

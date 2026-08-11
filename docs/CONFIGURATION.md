@@ -2,6 +2,9 @@
 
 This guide covers the configuration of various system components.
 
+> Looking to rebrand a deployment — name, logo, colors, icons, emails, holiday
+> calendar? That lives in its own guide: **[BRANDING.md](BRANDING.md)**.
+
 ## 📋 Table of Contents
 - [Environment Variables](#-environment-variables)
 - [Email Setup](#-email-setup-gmail)

@@ -1,3 +1,5 @@
+import { emailBrand, emailLogoTag } from "./shared";
+
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   VACATION: "Ferie",
   SICKNESS: "Malattia",
@@ -57,6 +59,8 @@ export function getLeaveRequestAdminEmailTemplate(params: {
   const dateRange = isSingleDay ? startDate : `${startDate} → ${endDate}`;
   const timeRange = startTime && endTime ? `${startTime} – ${endTime}` : null;
 
+  const brand = emailBrand();
+
   const html = `<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
   <head>
@@ -82,8 +86,8 @@ export function getLeaveRequestAdminEmailTemplate(params: {
             <!-- Header -->
             <tr>
               <td align="center" style="background-color:#d97706; padding:32px 30px;" bgcolor="#d97706">
-                <img src="cid:logo-white" alt="Ivicolors" width="180" style="display:block; max-width:180px; height:auto; margin:0 auto 12px auto;" />
-                <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">Nuova richiesta di assenza &#128203;</h1>
+                ${emailLogoTag(brand)}
+                <h1 style="color:${brand.colors.headerText}; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">Nuova richiesta di assenza &#128203;</h1>
                 <p style="color:rgba(255,255,255,0.85); margin:6px 0 0 0; font-size:14px; font-family:Arial,Helvetica,sans-serif;">Da approvare</p>
               </td>
             </tr>
@@ -156,7 +160,7 @@ export function getLeaveRequestAdminEmailTemplate(params: {
             <tr>
               <td style="background-color:#f8fafc; padding:24px 30px; text-align:center; border-top:1px solid #e2e8f0;" bgcolor="#f8fafc">
                 <p style="color:#94a3b8; font-size:12px; margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif;">Email automatica &mdash; non rispondere a questo messaggio</p>
-                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">Presenze Ivicolors &copy; ${new Date().getFullYear()}</p>
+                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">${brand.footer}</p>
               </td>
             </tr>
           </table>
@@ -181,7 +185,7 @@ ${dashboardUrl}
 
 ---
 Email automatica — non rispondere a questo messaggio
-Presenze Ivicolors © ${new Date().getFullYear()}`;
+${brand.footer}`;
 
   return { html, text };
 }

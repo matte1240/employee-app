@@ -1,7 +1,66 @@
 import Holidays from 'date-holidays';
 
+// Public holiday calendar for the deployment's country. Server code reads it
+// from the environment; the browser has no access to those variables, so
+// BrandingProvider calls configureHolidays() with the value the server resolved.
+const DEFAULT_COUNTRY = 'IT';
+
+let country = process.env.BRAND_HOLIDAY_COUNTRY?.trim().toUpperCase() || DEFAULT_COUNTRY;
+let state = process.env.BRAND_HOLIDAY_STATE?.trim().toUpperCase() || '';
+
 // Use a singleton instance to avoid creating multiple Holidays objects
-const hd = new Holidays('IT');
+let hd = createHolidays();
+
+function createHolidays(): Holidays {
+  // date-holidays accepts an unsupported country code without complaining and
+  // then reports no holidays at all, so validate the code up front rather than
+  // letting a typo silently turn every public holiday into a working day.
+  const supported = Object.keys(new Holidays().getCountries() ?? {});
+
+  if (!supported.includes(country)) {
+    console.warn(
+      `⚠️  Unsupported holiday calendar "${country}", falling back to ${DEFAULT_COUNTRY}`
+    );
+    country = DEFAULT_COUNTRY;
+    state = '';
+  }
+
+  if (!state) return new Holidays(country);
+
+  const instance = new Holidays(country, state);
+  // A bad region is not fatal — drop it and keep the country-level calendar.
+  if (!instance.getHolidays(new Date().getFullYear())?.length) {
+    console.warn(`⚠️  Unsupported holiday region "${country}/${state}", using ${country} only`);
+    state = '';
+    return new Holidays(country);
+  }
+
+  return instance;
+}
+
+/**
+ * Point the holiday calendar at a different country/region.
+ *
+ * Safe to call repeatedly: it is a no-op unless the target actually changes,
+ * so it can run during render on the client without thrashing the cache.
+ */
+export function configureHolidays(nextCountry: string, nextState = ''): void {
+  const normalizedCountry = nextCountry?.trim().toUpperCase();
+  const normalizedState = nextState?.trim().toUpperCase() ?? '';
+
+  if (!normalizedCountry) return;
+  if (normalizedCountry === country && normalizedState === state) return;
+
+  country = normalizedCountry;
+  state = normalizedState;
+  hd = createHolidays();
+  holidayCache.clear();
+}
+
+/** The country code the holiday calendar is currently using. */
+export function getHolidayCountry(): string {
+  return country;
+}
 
 // Cache for holiday lookups by year to avoid repeated calculations
 const holidayCache = new Map<number, Map<string, { isHoliday: boolean; name?: string }>>();

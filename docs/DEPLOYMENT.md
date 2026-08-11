@@ -150,7 +150,7 @@ If the Progressive Web App (PWA) doesn't install on mobile devices:
 
 **Causes:**
 1. Missing or invalid SSL certificate (HTTPS required)
-2. Incorrect `manifest.json` configuration
+2. Incorrect manifest configuration (see docs/BRANDING.md)
 3. Service worker registration failure
 
 **Solutions:**
@@ -162,7 +162,7 @@ If the Progressive Web App (PWA) doesn't install on mobile devices:
    ```
 
 2. **Verify Manifest:**
-   - Check `/public/manifest.json` is accessible
+   - Check `/manifest.webmanifest` is accessible without logging in
    - Validate at: https://manifest-validator.appspot.com/
 
 3. **Check Service Worker:**
@@ -180,7 +180,7 @@ If the Progressive Web App (PWA) doesn't install on mobile devices:
 **Testing:**
 ```bash
 # Check manifest accessibility
-curl https://your-domain.com/manifest.json
+curl https://your-domain.com/manifest.webmanifest
 
 # Verify service worker
 curl https://your-domain.com/sw.js

@@ -30,7 +30,9 @@ const STATIC_PREFIXES = [
   "/sw.js",
   "/swe-worker",
   "/workbox-",
-  "/manifest.json",
+  // Generated per deployment by app/manifest.ts. It must stay reachable while
+  // logged out, otherwise the browser cannot read it to offer PWA installation.
+  "/manifest.webmanifest",
   "/favicon.ico",
 ];
 

@@ -15,6 +15,7 @@ A modern full-stack time tracking application built with **Next.js 16**, **Prism
 - **💾 Automated Backups**: Scheduled database backups with email notifications
 - **📱 Progressive Web App**: Installable app with offline support
 - **🔐 Secure Authentication**: NextAuth with JWT sessions and automatic inactivity timeout
+- **🎨 White-label Ready**: Name, logo, colors, icons, emails and holiday calendar are all configuration — rebrand a deployment without touching the code
 
 ## 🚀 Getting Started
 
@@ -136,6 +137,30 @@ BACKUP_CRON_SCHEDULE="0 2 * * *"  # Daily at 2 AM
 
 See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for detailed setup instructions.
 
+## 🎨 Branding a Deployment
+
+The app ships unbranded. Product name, logo, theme colors, favicons, PWA icons,
+email styling and the public-holiday calendar are all driven by `BRAND_*`
+environment variables, read at runtime — so one Docker image can serve any
+number of customers, each with their own identity.
+
+```bash
+# 1. Drop the customer logo in public/brand-assets/, then generate every size
+npm run brand:icons -- --source public/brand-assets/logo.svg --out public/brand-assets
+
+# 2. Set the identity in .env
+BRAND_APP_NAME="Presenze Acme"
+BRAND_COMPANY_NAME="Acme S.p.A."
+BRAND_LOGO_LIGHT=/brand-assets/logo.svg
+BRAND_PRIMARY_COLOR="#e11d48"
+
+# 3. Restart — no rebuild needed
+docker compose up -d
+```
+
+See **[docs/BRANDING.md](docs/BRANDING.md)** for the full reference and a
+per-customer checklist.
+
 ## 🛠 Project Structure
 
 - **`/app`**: Next.js App Router pages and API routes
@@ -158,11 +183,13 @@ See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for detailed setup instructio
 | `npm run prisma:migrate` | Create and run database migrations |
 | `npm run prisma:seed` | Seed database with test data |
 | `npm run lint` | Run code linting |
+| `npm run brand:icons` | Generate favicons, PWA icons and email logos from one source logo |
 
 ## 📚 Documentation
 
 See the `docs/` folder for comprehensive documentation:
 
+- **[Branding & White-labelling](docs/BRANDING.md)** - Rebrand a deployment: logo, theme, icons, emails, locale
 - **[Deployment Guide](docs/DEPLOYMENT.md)** - Production deployment with Docker
 - **[Configuration](docs/CONFIGURATION.md)** - Environment setup, email, backups, Google Calendar
 - **[Contributing Guidelines](docs/CONTRIBUTING.md)** - How to contribute to the project

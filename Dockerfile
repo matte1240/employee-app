@@ -32,6 +32,12 @@ RUN npx prisma generate
 # Build Next.js application
 # This will create an optimized production build
 ENV NEXT_TELEMETRY_DISABLED=1
+
+# The only branding value needed at build time: extra image hosts allowed by the
+# Content-Security-Policy. Everything else under BRAND_* is read at runtime.
+ARG BRAND_IMAGE_HOSTS=""
+ENV BRAND_IMAGE_HOSTS=${BRAND_IMAGE_HOSTS}
+
 RUN npm run build
 
 # Stage 4: Runner

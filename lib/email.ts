@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { getBranding } from "./branding/config";
 import path from "path";
 import { getWelcomeSetupEmailTemplate } from "./email-templates/welcome-setup";
 import { getPasswordResetLinkEmailTemplate } from "./email-templates/password-reset-link";
@@ -7,21 +8,37 @@ import { getLeaveRequestAdminEmailTemplate } from "./email-templates/leave-reque
 import { getMissingTimesheetReminderEmailTemplate } from "./email-templates/missing-timesheet-reminder";
 import { getLeaveRequestStatusEmailTemplate } from "./email-templates/leave-request-status";
 
-// Logo CID attachments for branded emails
-const logoDir = path.join(process.cwd(), "public");
+/**
+ * Resolve a branding asset path to a file on disk so it can be attached to the
+ * message. Remote logo URLs are skipped: attachments must be local files, and
+ * many mail clients block remotely linked images anyway.
+ */
+function localBrandingAsset(assetPath: string): string | null {
+  if (!assetPath.startsWith("/")) return null;
 
-export const emailLogoAttachments = [
-  {
-    filename: "logo.png",
-    path: path.join(logoDir, "IVICOLORS_marchio.png"),
-    cid: "logo",
-  },
-  {
-    filename: "logo-white.png",
-    path: path.join(logoDir, "IVI_white_marchio.png"),
-    cid: "logo-white",
-  },
-];
+  const publicDir = path.join(process.cwd(), "public");
+  const resolved = path.join(publicDir, assetPath);
+
+  // Guard against a configured path escaping the public directory.
+  return resolved.startsWith(publicDir) ? resolved : null;
+}
+
+/**
+ * Logo CID attachments for branded emails.
+ *
+ * Recomputed per send so branding changes apply without a restart. `logo` is
+ * the standard mark, `logo-white` the silhouette used on colored headers.
+ */
+export function getEmailLogoAttachments() {
+  const { logos } = getBranding();
+
+  return [
+    { filename: "logo.png", path: localBrandingAsset(logos.email), cid: "logo" },
+    { filename: "logo-white.png", path: localBrandingAsset(logos.emailOnColor), cid: "logo-white" },
+  ].filter((attachment): attachment is { filename: string; path: string; cid: string } =>
+    attachment.path !== null
+  );
+}
 
 // Configurazione transporter Gmail
 const transporter = nodemailer.createTransport({
@@ -34,9 +51,16 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-const senderEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
-const senderName = process.env.EMAIL_FROM_NAME || "Time Tracker";
-const fromAddress = senderEmail ? `"${senderName}" <${senderEmail}>` : senderName;
+/**
+ * `From:` header for outgoing mail. The display name defaults to the product
+ * name from the branding configuration, so a rebranded deployment does not have
+ * to set EMAIL_FROM_NAME separately.
+ */
+function getFromAddress(): string {
+  const senderEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
+  const senderName = getBranding().email.fromName;
+  return senderEmail ? `"${senderName}" <${senderEmail}>` : senderName;
+}
 
 // Verifica connessione (opzionale, utile per debug)
 export async function verifyEmailConnection() {
@@ -58,7 +82,7 @@ export async function sendNotificationEmail(
   textContent: string
 ) {
   const mailOptions = {
-    from: fromAddress,
+    from: getFromAddress(),
     to,
     subject,
     html: htmlContent,
@@ -84,12 +108,12 @@ export async function sendWelcomeSetupEmail(
   const { html, text } = getWelcomeSetupEmailTemplate(username, setupUrl, to);
 
   const mailOptions = {
-    from: fromAddress,
+    from: getFromAddress(),
     to,
-    subject: "🎉 Benvenuto su Presenze Ivicolors - Configura il tuo account",
+    subject: `🎉 Benvenuto su ${getBranding().appName} - Configura il tuo account`,
     html,
     text,
-    attachments: [...emailLogoAttachments],
+    attachments: [...getEmailLogoAttachments()],
   };
 
   try {
@@ -116,12 +140,12 @@ export async function sendPasswordResetLinkEmail(
   );
 
   const mailOptions = {
-    from: fromAddress,
+    from: getFromAddress(),
     to,
-    subject: "🔐 Reimposta la tua password - Presenze Ivicolors",
+    subject: `🔐 Reimposta la tua password - ${getBranding().appName}`,
     html,
     text,
-    attachments: [...emailLogoAttachments],
+    attachments: [...getEmailLogoAttachments()],
   };
 
   try {
@@ -149,11 +173,11 @@ export async function sendBackupEmail(
   const { html } = getBackupEmailTemplate(success, filename, errorMessage);
 
   const mailOptions: nodemailer.SendMailOptions = {
-    from: fromAddress,
+    from: getFromAddress(),
     to,
     subject,
     html,
-    attachments: [...emailLogoAttachments],
+    attachments: [...getEmailLogoAttachments()],
   };
 
   if (success && filePath && filename) {
@@ -201,13 +225,13 @@ export async function sendLeaveRequestAdminNotification(params: {
   const typeLabel = LEAVE_TYPE_LABELS[params.leaveType] ?? params.leaveType;
 
   const mailOptions = {
-    from: fromAddress,
+    from: getFromAddress(),
     to: params.adminEmail,
     replyTo: params.employeeEmail,
     subject: `📋 Nuova richiesta di ${typeLabel} da ${params.employeeName}`,
     html,
     text,
-    attachments: [...emailLogoAttachments],
+    attachments: [...getEmailLogoAttachments()],
   };
 
   try {
@@ -255,12 +279,12 @@ export async function sendLeaveRequestStatusEmail(params: {
   const statusLabel = STATUS_LABELS[params.action] ?? params.action;
 
   const mailOptions = {
-    from: fromAddress,
+    from: getFromAddress(),
     to: params.employeeEmail,
-    subject: `${typeLabel}: richiesta ${statusLabel} — Presenze Ivicolors`,
+    subject: `${typeLabel}: richiesta ${statusLabel} — ${getBranding().appName}`,
     html,
     text,
-    attachments: [...emailLogoAttachments],
+    attachments: [...getEmailLogoAttachments()],
   };
 
   try {
@@ -294,12 +318,12 @@ export async function sendMissingTimesheetReminderEmail(
   );
 
   const mailOptions = {
-    from: fromAddress,
+    from: getFromAddress(),
     to,
     subject: "⚠️ Promemoria: Ore mancanti nel calendario",
     html,
     text,
-    attachments: [...emailLogoAttachments],
+    attachments: [...getEmailLogoAttachments()],
   };
 
   try {

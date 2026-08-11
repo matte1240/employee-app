@@ -4,14 +4,17 @@ This application has been configured as a Progressive Web App (PWA), providing a
 
 ## What's Included
 
-### 1. Web App Manifest (`/public/manifest.json`)
-The manifest file defines how the app appears and behaves when installed on a user's device:
-- **Name**: Work Hours Tracker
-- **Short Name**: Hours Tracker
+### 1. Web App Manifest (`app/manifest.ts` → `/manifest.webmanifest`)
+The manifest defines how the app appears and behaves when installed on a user's
+device. It is generated per deployment from the branding configuration rather
+than being a static file, so every field below follows the `BRAND_*` environment
+variables (see [BRANDING.md](BRANDING.md)):
+- **Name / Short Name**: `BRAND_APP_NAME` / `BRAND_APP_SHORT_NAME`
+- **Description**: `BRAND_APP_DESCRIPTION`
 - **Display Mode**: Standalone (full-screen without browser UI)
-- **Theme Color**: #0f172a (slate dark)
-- **Background Color**: #f8fafc (slate light)
-- **Icons**: Multiple sizes (192px, 256px, 384px, 512px) for different devices
+- **Theme Color**: `BRAND_BACKGROUND_COLOR_DARK` (default #020817)
+- **Background Color**: `BRAND_BACKGROUND_COLOR` (default #f8fafc)
+- **Icons**: `BRAND_ICON_192/256/384/512`, plus their `_DARK` variants
 
 ### 2. Service Worker
 A service worker is automatically generated during the build process to:
@@ -22,12 +25,21 @@ A service worker is automatically generated during the build process to:
 
 ### 3. Icons
 PWA-compliant icons in multiple sizes:
-- `icon-192x192.png` - Used on home screens and splash screens
-- `icon-256x256.png` - Android adaptive icon
-- `icon-384x384.png` - High-DPI displays
-- `icon-512x512.png` - Large displays and splash screens
+- `icon-192.png` - Used on home screens and splash screens
+- `icon-256.png` - Android adaptive icon
+- `icon-384.png` - High-DPI displays
+- `icon-512.png` - Large displays and splash screens
 
 All icons support both "maskable" and "any" purposes for better compatibility.
+
+The neutral defaults live in `public/branding/`. To ship a deployment with its
+own icons, drop a source logo in `public/brand-assets/` and run:
+
+```bash
+npm run brand:icons -- --source public/brand-assets/logo.svg --out public/brand-assets
+```
+
+then point `BRAND_ICON_*` at the generated files.
 
 ### 4. Offline Page
 A dedicated offline page (`/~offline`) provides a user-friendly experience when the network is unavailable.
@@ -104,7 +116,7 @@ The service worker uses intelligent caching strategies:
 1. Open DevTools (F12)
 2. Go to the "Application" tab
 3. Check:
-   - **Manifest**: Verify manifest.json is loaded correctly
+   - **Manifest**: Verify /manifest.webmanifest is loaded correctly
    - **Service Workers**: Check registration and status
    - **Cache Storage**: View cached resources
    - **Offline**: Test offline functionality

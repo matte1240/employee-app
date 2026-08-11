@@ -23,13 +23,24 @@ services:
 
   # Next.js Application
   app:
-    build: .
+    build:
+      context: .
+      args:
+        # Baked into the Content-Security-Policy at build time; only needed
+        # when logos are served from an external CDN.
+        BRAND_IMAGE_HOSTS: ${BRAND_IMAGE_HOSTS:-}
     image: ghcr.io/matte1240/employee-app:latest
     container_name: employee-tracker-app
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
+    # Forwards the whole .env into the container. This is how the BRAND_*
+    # white-label settings (product name, logo paths, colors, locale) reach the
+    # app — they are read at runtime, so rebranding needs a restart, not a
+    # rebuild. Values under `environment:` below still take precedence.
+    env_file:
+      - .env
     environment:
       # Database
       DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-SecureDockerPassword123}@postgres:5432/${POSTGRES_DB:-employee_tracker}?schema=public
@@ -45,8 +56,9 @@ services:
       EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
       EMAIL_USER: ${EMAIL_USER:-}
       EMAIL_PASSWORD: ${EMAIL_PASSWORD:-}
-      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Time Tracker}
-      
+      # EMAIL_FROM_NAME is intentionally not defaulted here: when unset the app
+      # falls back to BRAND_APP_NAME. It still arrives via env_file if set.
+
       # Backup Configuration
       BACKUP_CRON_SCHEDULE: ${BACKUP_CRON_SCHEDULE:-0 2 * * *}
       BACKUP_EMAIL_RECIPIENT: ${BACKUP_EMAIL_RECIPIENT:-}
@@ -68,6 +80,8 @@ services:
       - app_logs:/app/logs
       - app_backups:/app/backups/database
       - app_uploads:/app/public/uploads
+      # Customer logos and icons, swappable without rebuilding the image.
+      - ./public/brand-assets:/app/public/brand-assets:ro
     networks:
       - employee-tracker-network
 
