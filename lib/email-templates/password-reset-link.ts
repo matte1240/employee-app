@@ -1,8 +1,11 @@
+import { getEmailBranding } from "@/lib/branding";
+
 export const getPasswordResetLinkEmailTemplate = (
   username: string,
   resetUrl: string,
   validityDuration: string = "1 ora"
 ) => {
+  const brand = getEmailBranding();
   const html = `<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
   <head>
@@ -27,8 +30,8 @@ export const getPasswordResetLinkEmailTemplate = (
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#ffffff;" bgcolor="#ffffff">
             <!-- Header -->
             <tr>
-              <td align="center" style="background-color:#4f46e5; padding:32px 30px;" bgcolor="#4f46e5">
-                <img src="cid:logo-white" alt="Ivicolors" width="180" style="display:block; max-width:180px; height:auto; margin:0 auto 12px auto;" />
+              <td align="center" style="background-color:${brand.colors.primary}; padding:32px 30px;" bgcolor="${brand.colors.primary}">
+                <img src="cid:${brand.logoDarkCid}" alt="${brand.appName}" width="${brand.logoWidth}" style="display:block; max-width:${brand.logoWidth}px; height:auto; margin:0 auto 12px auto;" />
                 <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">Reset Password &#128272;</h1>
               </td>
             </tr>
@@ -38,7 +41,7 @@ export const getPasswordResetLinkEmailTemplate = (
               <td style="padding:36px 30px; font-family:Arial,Helvetica,sans-serif;">
                 <p style="font-size:18px; font-weight:600; color:#0f172a; margin:0 0 12px 0; line-height:1.4;">Ciao ${username}! &#128075;</p>
                 <p style="color:#475569; margin:0 0 20px 0; font-size:15px; line-height:1.6;">
-                  Hai chiesto di reimpostare la password del tuo account Presenze Ivicolors.
+                  Hai chiesto di reimpostare la password del tuo account ${brand.appName}.
                   Tranquillo, capita a tutti! &#128516;
                 </p>
 
@@ -49,14 +52,14 @@ export const getPasswordResetLinkEmailTemplate = (
                       <p style="color:#334155; font-size:15px; font-weight:600; margin:0 0 16px 0; font-family:Arial,Helvetica,sans-serif;">Clicca qui sotto per scegliere una nuova password:</p>
                       <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
                         <tr>
-                          <td align="center" style="background-color:#4f46e5; border-radius:10px;" bgcolor="#4f46e5">
+                          <td align="center" style="background-color:${brand.colors.primary}; border-radius:10px;" bgcolor="${brand.colors.primary}">
                             <a href="${resetUrl}" style="display:inline-block; padding:14px 28px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px; font-family:Arial,Helvetica,sans-serif;">Reimposta la mia password</a>
                           </td>
                         </tr>
                       </table>
                       <p style="margin:16px 0 0 0; padding-top:16px; border-top:1px solid #e2e8f0; font-size:12px; color:#64748b; font-family:Arial,Helvetica,sans-serif;">
                         Il pulsante non funziona? Copia questo link nel browser:<br />
-                        <a href="${resetUrl}" style="color:#4f46e5; word-break:break-all; text-decoration:none;">${resetUrl}</a>
+                        <a href="${resetUrl}" style="color:${brand.colors.primary}; word-break:break-all; text-decoration:none;">${resetUrl}</a>
                       </p>
                     </td>
                   </tr>
@@ -95,7 +98,7 @@ export const getPasswordResetLinkEmailTemplate = (
             <tr>
               <td style="background-color:#f8fafc; padding:24px 30px; text-align:center; border-top:1px solid #e2e8f0;" bgcolor="#f8fafc">
                 <p style="color:#94a3b8; font-size:12px; margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif;">Email automatica &mdash; non rispondere a questo messaggio</p>
-                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">Presenze Ivicolors &copy; ${new Date().getFullYear()}</p>
+                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">${brand.appName} &copy; ${brand.year}</p>
               </td>
             </tr>
           </table>
@@ -109,7 +112,7 @@ export const getPasswordResetLinkEmailTemplate = (
 
 Ciao ${username}! 👋
 
-Hai chiesto di reimpostare la password del tuo account Presenze Ivicolors. Tranquillo, capita a tutti!
+Hai chiesto di reimpostare la password del tuo account ${brand.appName}. Tranquillo, capita a tutti!
 
 Clicca il link qui sotto per scegliere una nuova password:
 ${resetUrl}
@@ -123,7 +126,7 @@ ${resetUrl}
 
 ---
 Email automatica — non rispondere a questo messaggio
-Presenze Ivicolors © ${new Date().getFullYear()}`;
+${brand.appName} © ${brand.year}`;
 
   return { html, text };
 };

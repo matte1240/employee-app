@@ -6,22 +6,29 @@ import { getBackupEmailTemplate } from "./email-templates/backup";
 import { getLeaveRequestAdminEmailTemplate } from "./email-templates/leave-request-admin";
 import { getMissingTimesheetReminderEmailTemplate } from "./email-templates/missing-timesheet-reminder";
 import { getLeaveRequestStatusEmailTemplate } from "./email-templates/leave-request-status";
+import { getBranding } from "./branding";
 
-// Logo CID attachments for branded emails
+// Logo CID attachments for branded emails.
+// Files are resolved from /public and configured through BRAND_EMAIL_LOGO_*.
 const logoDir = path.join(process.cwd(), "public");
 
-export const emailLogoAttachments = [
-  {
-    filename: "logo.png",
-    path: path.join(logoDir, "IVICOLORS_marchio.png"),
-    cid: "logo",
-  },
-  {
-    filename: "logo-white.png",
-    path: path.join(logoDir, "IVI_white_marchio.png"),
-    cid: "logo-white",
-  },
-];
+function buildLogoAttachments() {
+  const { logo } = getBranding();
+  return [
+    {
+      filename: path.basename(logo.emailLight),
+      path: path.join(logoDir, logo.emailLight),
+      cid: "logo",
+    },
+    {
+      filename: path.basename(logo.emailDark),
+      path: path.join(logoDir, logo.emailDark),
+      cid: "logo-white",
+    },
+  ];
+}
+
+export const emailLogoAttachments = buildLogoAttachments();
 
 // Configurazione transporter Gmail
 const transporter = nodemailer.createTransport({
@@ -35,7 +42,7 @@ const transporter = nodemailer.createTransport({
 });
 
 const senderEmail = process.env.EMAIL_FROM || process.env.EMAIL_USER;
-const senderName = process.env.EMAIL_FROM_NAME || "Time Tracker";
+const senderName = process.env.EMAIL_FROM_NAME || getBranding().app.name;
 const fromAddress = senderEmail ? `"${senderName}" <${senderEmail}>` : senderName;
 
 // Verifica connessione (opzionale, utile per debug)
@@ -86,7 +93,7 @@ export async function sendWelcomeSetupEmail(
   const mailOptions = {
     from: fromAddress,
     to,
-    subject: "🎉 Benvenuto su Presenze Ivicolors - Configura il tuo account",
+    subject: `🎉 Benvenuto su ${getBranding().app.name} - Configura il tuo account`,
     html,
     text,
     attachments: [...emailLogoAttachments],
@@ -118,7 +125,7 @@ export async function sendPasswordResetLinkEmail(
   const mailOptions = {
     from: fromAddress,
     to,
-    subject: "🔐 Reimposta la tua password - Presenze Ivicolors",
+    subject: `🔐 Reimposta la tua password - ${getBranding().app.name}`,
     html,
     text,
     attachments: [...emailLogoAttachments],
@@ -257,7 +264,7 @@ export async function sendLeaveRequestStatusEmail(params: {
   const mailOptions = {
     from: fromAddress,
     to: params.employeeEmail,
-    subject: `${typeLabel}: richiesta ${statusLabel} — Presenze Ivicolors`,
+    subject: `${typeLabel}: richiesta ${statusLabel} — ${getBranding().app.name}`,
     html,
     text,
     attachments: [...emailLogoAttachments],

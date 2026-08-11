@@ -6,6 +6,7 @@ import { getRequiredSession, isAdmin } from "@/lib/api-middleware";
 import { badRequestResponse, forbiddenResponse, handleError } from "@/lib/api-responses";
 import { auditAdmin } from "@/lib/audit-log";
 import { decimalToNumber } from "@/lib/utils/serialization";
+import { getBranding } from "@/lib/branding";
 
 const exportSchema = z.object({
   userIds: z.array(z.string()),
@@ -37,7 +38,7 @@ export async function POST(request: Request) {
   try {
     // Create a new workbook
     const workbook = new ExcelJS.Workbook();
-    workbook.creator = "Presenze Ivicolors";
+    workbook.creator = getBranding().app.name;
     workbook.created = new Date();
 
     // Batch fetch all users and entries in parallel to avoid N+1 queries

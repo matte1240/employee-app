@@ -3,6 +3,7 @@ import LoginForm from "@/components/auth/login-form";
 import { getAuthSession } from "@/lib/auth";
 import prisma from "@/lib/prisma";
 import { Logo } from "@/components/ui/logo";
+import { getBranding } from "@/lib/branding";
 import { CheckCircle2, AlertCircle, Clock, CalendarDays, Shield } from "lucide-react";
 
 // Force dynamic rendering to check database at runtime
@@ -27,6 +28,7 @@ export default async function Home({
     redirect("/dashboard");
   }
 
+  const { app, company } = getBranding();
   const params = await searchParams;
   const showSetupSuccess = params.setup === "complete";
   const showExpiredMessage = params.expired === "true";
@@ -47,10 +49,10 @@ export default async function Home({
             <Logo className="h-14 w-auto" />
           </div>
           <h1 className="text-5xl font-bold text-foreground leading-tight mb-6">
-            Gestione Presenze e Orari
+            {app.tagline}
           </h1>
           <p className="text-lg text-muted-foreground leading-relaxed max-w-md">
-            Traccia le tue attività giornaliere, gestisci il tuo tempo in modo efficiente e mantieni il team sincronizzato con il nostro sistema intuitivo.
+            {app.subtitle}
           </p>
         </div>
 
@@ -145,7 +147,20 @@ export default async function Home({
           </div>
 
           <p className="mt-6 text-center text-xs text-muted-foreground">
-            © {new Date().getFullYear()} Ivicolors. Tutti i diritti riservati.
+            © {new Date().getFullYear()}{" "}
+            {company.website ? (
+              <a
+                href={company.website}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-foreground transition-colors"
+              >
+                {company.name}
+              </a>
+            ) : (
+              company.name
+            )}
+            . Tutti i diritti riservati.
           </p>
         </div>
       </div>

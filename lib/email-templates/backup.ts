@@ -1,9 +1,12 @@
+import { getEmailBranding } from "@/lib/branding";
+
 export const getBackupEmailTemplate = (
   success: boolean,
   filename?: string,
   errorMessage?: string
 ) => {
-  const statusColor = success ? "#059669" : "#dc2626";
+  const brand = getEmailBranding();
+  const statusColor = success ? brand.colors.success : brand.colors.danger;
 
   const html = `<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
@@ -30,7 +33,7 @@ export const getBackupEmailTemplate = (
             <!-- Header -->
             <tr>
               <td align="center" style="background-color:${statusColor}; padding:32px 30px;" bgcolor="${statusColor}">
-                <img src="cid:logo-white" alt="Ivicolors" width="180" style="display:block; max-width:180px; height:auto; margin:0 auto 12px auto;" />
+                <img src="cid:${brand.logoDarkCid}" alt="${brand.appName}" width="${brand.logoWidth}" style="display:block; max-width:${brand.logoWidth}px; height:auto; margin:0 auto 12px auto;" />
                 <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">${success ? "Backup completato &#9989;" : "Errore backup &#10060;"}</h1>
               </td>
             </tr>
@@ -73,7 +76,7 @@ export const getBackupEmailTemplate = (
             <tr>
               <td style="background-color:#f8fafc; padding:24px 30px; text-align:center; border-top:1px solid #e2e8f0;" bgcolor="#f8fafc">
                 <p style="color:#94a3b8; font-size:12px; margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif;">Email automatica &mdash; non rispondere a questo messaggio</p>
-                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">Presenze Ivicolors &copy; ${new Date().getFullYear()}</p>
+                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">${brand.appName} &copy; ${brand.year}</p>
               </td>
             </tr>
           </table>

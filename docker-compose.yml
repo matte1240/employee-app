@@ -2,7 +2,7 @@ services:
   # PostgreSQL Database
   postgres:
     image: postgres:16-alpine
-    container_name: employee-tracker-db
+    container_name: ${COMPOSE_PROJECT_NAME:-employee-tracker}-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-app}
@@ -24,8 +24,8 @@ services:
   # Next.js Application
   app:
     build: .
-    image: ghcr.io/matte1240/employee-app:latest
-    container_name: employee-tracker-app
+    image: ${DOCKER_IMAGE:-ghcr.io/matte1240/employee-app}:${TAG:-latest}
+    container_name: ${COMPOSE_PROJECT_NAME:-employee-tracker}-app
     restart: unless-stopped
     depends_on:
       postgres:
@@ -40,12 +40,53 @@ services:
       
       # App URL
       APP_URL: ${APP_URL:-http://localhost:3000}
-      
+
+      # White-label branding — overrides branding.config.ts at runtime, so the
+      # same image can be rebranded per customer. See docs/WHITE_LABEL.md.
+      BRAND_APP_NAME: ${BRAND_APP_NAME:-}
+      BRAND_APP_SHORT_NAME: ${BRAND_APP_SHORT_NAME:-}
+      BRAND_APP_DESCRIPTION: ${BRAND_APP_DESCRIPTION:-}
+      BRAND_APP_TAGLINE: ${BRAND_APP_TAGLINE:-}
+      BRAND_APP_SUBTITLE: ${BRAND_APP_SUBTITLE:-}
+      BRAND_LOCALE: ${BRAND_LOCALE:-}
+      BRAND_HTML_LANG: ${BRAND_HTML_LANG:-}
+      BRAND_COMPANY_NAME: ${BRAND_COMPANY_NAME:-}
+      BRAND_COMPANY_WEBSITE: ${BRAND_COMPANY_WEBSITE:-}
+      BRAND_SUPPORT_EMAIL: ${BRAND_SUPPORT_EMAIL:-}
+      BRAND_LOGO_LIGHT: ${BRAND_LOGO_LIGHT:-}
+      BRAND_LOGO_DARK: ${BRAND_LOGO_DARK:-}
+      BRAND_LOGO_ICON: ${BRAND_LOGO_ICON:-}
+      BRAND_LOGO_ALT: ${BRAND_LOGO_ALT:-}
+      BRAND_LOGO_WIDTH: ${BRAND_LOGO_WIDTH:-}
+      BRAND_LOGO_HEIGHT: ${BRAND_LOGO_HEIGHT:-}
+      BRAND_EMAIL_LOGO_LIGHT: ${BRAND_EMAIL_LOGO_LIGHT:-}
+      BRAND_EMAIL_LOGO_DARK: ${BRAND_EMAIL_LOGO_DARK:-}
+      BRAND_EMAIL_LOGO_WIDTH: ${BRAND_EMAIL_LOGO_WIDTH:-}
+      BRAND_FAVICON: ${BRAND_FAVICON:-}
+      BRAND_FAVICON_DARK: ${BRAND_FAVICON_DARK:-}
+      BRAND_APPLE_TOUCH_ICON: ${BRAND_APPLE_TOUCH_ICON:-}
+      BRAND_PWA_ICONS: ${BRAND_PWA_ICONS:-}
+      BRAND_PWA_ICONS_DARK: ${BRAND_PWA_ICONS_DARK:-}
+      BRAND_PRIMARY_COLOR: ${BRAND_PRIMARY_COLOR:-}
+      BRAND_PRIMARY_COLOR_DARK: ${BRAND_PRIMARY_COLOR_DARK:-}
+      BRAND_RADIUS: ${BRAND_RADIUS:-}
+      BRAND_THEME_LIGHT: ${BRAND_THEME_LIGHT:-}
+      BRAND_THEME_DARK: ${BRAND_THEME_DARK:-}
+      BRAND_PWA_THEME_COLOR_LIGHT: ${BRAND_PWA_THEME_COLOR_LIGHT:-}
+      BRAND_PWA_THEME_COLOR_DARK: ${BRAND_PWA_THEME_COLOR_DARK:-}
+      BRAND_PWA_BACKGROUND_COLOR: ${BRAND_PWA_BACKGROUND_COLOR:-}
+      BRAND_EMAIL_COLOR_PRIMARY: ${BRAND_EMAIL_COLOR_PRIMARY:-}
+      BRAND_EMAIL_COLOR_SUCCESS: ${BRAND_EMAIL_COLOR_SUCCESS:-}
+      BRAND_EMAIL_COLOR_WARNING: ${BRAND_EMAIL_COLOR_WARNING:-}
+      BRAND_EMAIL_COLOR_DANGER: ${BRAND_EMAIL_COLOR_DANGER:-}
+      BRAND_EMAIL_COLOR_INFO: ${BRAND_EMAIL_COLOR_INFO:-}
+
+
       # Email Configuration
       EMAIL_HOST: ${EMAIL_HOST:-smtp.gmail.com}
       EMAIL_USER: ${EMAIL_USER:-}
       EMAIL_PASSWORD: ${EMAIL_PASSWORD:-}
-      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Time Tracker}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-}
       
       # Backup Configuration
       BACKUP_CRON_SCHEDULE: ${BACKUP_CRON_SCHEDULE:-0 2 * * *}

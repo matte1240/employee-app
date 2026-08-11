@@ -3,44 +3,66 @@ import { GeistSans } from "geist/font/sans";
 import { GeistMono } from "geist/font/mono";
 import AuthSessionProvider from "@/components/auth/session-provider";
 import { ThemeProvider } from "@/components/theme-provider";
+import { BrandingProvider } from "@/components/branding/branding-provider";
+import { buildThemeCss, getBranding, getPublicBranding } from "@/lib/branding";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "Presenze Ivicolors",
-  description: "Gestione presenze e orari dipendenti Ivicolors",
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: "default",
-    title: "Presenze Ivicolors",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { app, icons } = getBranding();
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
-  viewportFit: "cover",
-};
+  return {
+    title: app.name,
+    description: app.description,
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      statusBarStyle: "default",
+      title: app.shortName,
+    },
+    icons: {
+      icon: [
+        { url: icons.favicon, media: "(prefers-color-scheme: light)" },
+        { url: icons.faviconDark, media: "(prefers-color-scheme: dark)" },
+      ],
+      apple: [{ url: icons.appleTouchIcon, sizes: "180x180" }],
+    },
+  };
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  const { pwa } = getBranding();
+
+  return {
+    width: "device-width",
+    initialScale: 1,
+    maximumScale: 1,
+    userScalable: false,
+    viewportFit: "cover",
+    themeColor: [
+      { color: pwa.themeColorLight, media: "(prefers-color-scheme: light)" },
+      { color: pwa.themeColorDark, media: "(prefers-color-scheme: dark)" },
+    ],
+  };
+}
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const branding = getBranding();
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={branding.app.htmlLang} suppressHydrationWarning>
       <head>
-        {/* Default apple-touch-icon (iOS ignores media queries on apple-touch-icon) */}
-        <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon-v2.png" />
-        {/* Light theme favicon */}
-        <link rel="icon" type="image/png" href="/favicon-v2.png" media="(prefers-color-scheme: light)" />
-        {/* Dark theme favicon */}
-        <link rel="icon" type="image/png" href="/favicon-v2-dark.png" media="(prefers-color-scheme: dark)" />
-        {/* Theme color per scheme */}
-        <meta name="theme-color" content="#f8fafc" media="(prefers-color-scheme: light)" />
-        <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+        {/*
+          Branded design tokens, resolved at request time so a deployment can be
+          rebranded through BRAND_* environment variables without a rebuild.
+        */}
+        <style
+          id="brand-theme"
+          dangerouslySetInnerHTML={{ __html: buildThemeCss(branding) }}
+        />
       </head>
       <body
         className={`${GeistSans.variable} ${GeistMono.variable} min-h-screen bg-background text-foreground antialiased`}
@@ -51,7 +73,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <AuthSessionProvider>{children}</AuthSessionProvider>
+          <BrandingProvider branding={getPublicBranding()}>
+            <AuthSessionProvider>{children}</AuthSessionProvider>
+          </BrandingProvider>
         </ThemeProvider>
       </body>
     </html>

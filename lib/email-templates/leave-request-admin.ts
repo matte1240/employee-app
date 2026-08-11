@@ -1,3 +1,5 @@
+import { getEmailBranding } from "@/lib/branding";
+
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   VACATION: "Ferie",
   SICKNESS: "Malattia",
@@ -37,6 +39,7 @@ export function getLeaveRequestAdminEmailTemplate(params: {
   reason?: string;
   dashboardUrl: string;
 }) {
+  const brand = getEmailBranding();
   const {
     adminName,
     employeeName,
@@ -81,8 +84,8 @@ export function getLeaveRequestAdminEmailTemplate(params: {
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#ffffff;" bgcolor="#ffffff">
             <!-- Header -->
             <tr>
-              <td align="center" style="background-color:#d97706; padding:32px 30px;" bgcolor="#d97706">
-                <img src="cid:logo-white" alt="Ivicolors" width="180" style="display:block; max-width:180px; height:auto; margin:0 auto 12px auto;" />
+              <td align="center" style="background-color:${brand.colors.warning}; padding:32px 30px;" bgcolor="${brand.colors.warning}">
+                <img src="cid:${brand.logoDarkCid}" alt="${brand.appName}" width="${brand.logoWidth}" style="display:block; max-width:${brand.logoWidth}px; height:auto; margin:0 auto 12px auto;" />
                 <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">Nuova richiesta di assenza &#128203;</h1>
                 <p style="color:rgba(255,255,255,0.85); margin:6px 0 0 0; font-size:14px; font-family:Arial,Helvetica,sans-serif;">Da approvare</p>
               </td>
@@ -141,7 +144,7 @@ export function getLeaveRequestAdminEmailTemplate(params: {
                       <p style="color:#334155; font-size:14px; margin:0 0 16px 0; font-family:Arial,Helvetica,sans-serif;">Vai alla dashboard per approvare o rifiutare:</p>
                       <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
                         <tr>
-                          <td align="center" style="background-color:#d97706; border-radius:10px;" bgcolor="#d97706">
+                          <td align="center" style="background-color:${brand.colors.warning}; border-radius:10px;" bgcolor="${brand.colors.warning}">
                             <a href="${dashboardUrl}" style="display:inline-block; padding:14px 28px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px; font-family:Arial,Helvetica,sans-serif;">Gestisci richiesta &rarr;</a>
                           </td>
                         </tr>
@@ -156,7 +159,7 @@ export function getLeaveRequestAdminEmailTemplate(params: {
             <tr>
               <td style="background-color:#f8fafc; padding:24px 30px; text-align:center; border-top:1px solid #e2e8f0;" bgcolor="#f8fafc">
                 <p style="color:#94a3b8; font-size:12px; margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif;">Email automatica &mdash; non rispondere a questo messaggio</p>
-                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">Presenze Ivicolors &copy; ${new Date().getFullYear()}</p>
+                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">${brand.appName} &copy; ${brand.year}</p>
               </td>
             </tr>
           </table>
@@ -181,7 +184,7 @@ ${dashboardUrl}
 
 ---
 Email automatica — non rispondere a questo messaggio
-Presenze Ivicolors © ${new Date().getFullYear()}`;
+${brand.appName} © ${brand.year}`;
 
   return { html, text };
 }

@@ -57,7 +57,9 @@ export default withPWA({
     cleanupOutdatedCaches: true,
     runtimeCaching: [
       {
-        urlPattern: /\/icon-.*\.png|apple-touch-icon.*\.png|favicon.*\.png|logo40.*\.(png|svg)/,
+        // Branded artwork is configurable, so match the /branding folder as a
+        // whole alongside the conventional icon filenames.
+        urlPattern: /\/branding\/.*\.(png|svg|webp)|\/icon-.*\.png|apple-touch-icon.*\.png|favicon.*\.png|logo40.*\.(png|svg)/,
         handler: "StaleWhileRevalidate",
         options: {
           cacheName: "app-icons",

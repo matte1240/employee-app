@@ -1,9 +1,12 @@
+import { getEmailBranding } from "@/lib/branding";
+
 export const getMissingTimesheetReminderEmailTemplate = (
   username: string,
   editableDatesFormatted: string,
   adminRequiredDatesFormatted: string,
   dashboardUrl: string
 ) => {
+  const brand = getEmailBranding();
   const hasEditable = editableDatesFormatted.trim().length > 0;
   const hasAdminRequired = adminRequiredDatesFormatted.trim().length > 0;
 
@@ -28,7 +31,7 @@ export const getMissingTimesheetReminderEmailTemplate = (
                       <p style="color:#334155; font-size:15px; font-weight:600; margin:0 0 16px 0; font-family:Arial,Helvetica,sans-serif;">Vai al calendario e compila le ore mancanti:</p>
                       <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
                         <tr>
-                          <td align="center" style="background-color:#d97706; border-radius:10px;" bgcolor="#d97706">
+                          <td align="center" style="background-color:${brand.colors.warning}; border-radius:10px;" bgcolor="${brand.colors.warning}">
                             <a href="${dashboardUrl}" style="display:inline-block; padding:14px 28px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px; font-family:Arial,Helvetica,sans-serif;">Apri il calendario</a>
                           </td>
                         </tr>
@@ -101,8 +104,8 @@ Contatta l'amministratore per richiedere l'inserimento manuale.
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#ffffff;" bgcolor="#ffffff">
             <!-- Header -->
             <tr>
-              <td align="center" style="background-color:#d97706; padding:32px 30px;" bgcolor="#d97706">
-                <img src="cid:logo-white" alt="Ivicolors" width="180" style="display:block; max-width:180px; height:auto; margin:0 auto 12px auto;" />
+              <td align="center" style="background-color:${brand.colors.warning}; padding:32px 30px;" bgcolor="${brand.colors.warning}">
+                <img src="cid:${brand.logoDarkCid}" alt="${brand.appName}" width="${brand.logoWidth}" style="display:block; max-width:${brand.logoWidth}px; height:auto; margin:0 auto 12px auto;" />
                 <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">Ore mancanti &#9888;&#65039;</h1>
               </td>
             </tr>
@@ -142,7 +145,7 @@ ${editableSectionHtml}${adminRequiredSectionHtml}
             <tr>
               <td style="background-color:#f8fafc; padding:24px 30px; text-align:center; border-top:1px solid #e2e8f0;" bgcolor="#f8fafc">
                 <p style="color:#94a3b8; font-size:12px; margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif;">Email automatica &mdash; non rispondere a questo messaggio</p>
-                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">Presenze Ivicolors &copy; ${new Date().getFullYear()}</p>
+                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">${brand.appName} &copy; ${brand.year}</p>
               </td>
             </tr>
           </table>
@@ -168,7 +171,7 @@ Se hai già inserito tutto o quei giorni erano festivi, ignora pure questa email
 
 ---
 Email automatica — non rispondere a questo messaggio
-Presenze Ivicolors © ${new Date().getFullYear()}`;
+${brand.appName} © ${brand.year}`;
 
   return { html, text };
 };

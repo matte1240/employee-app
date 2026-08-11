@@ -30,6 +30,9 @@ const STATIC_PREFIXES = [
   "/sw.js",
   "/swe-worker",
   "/workbox-",
+  // The PWA manifest is generated from the branding config at /manifest.webmanifest.
+  // Browsers may request it without credentials, so it must stay unauthenticated.
+  "/manifest.webmanifest",
   "/manifest.json",
   "/favicon.ico",
 ];

@@ -1,6 +1,8 @@
 # 🕐 Employee Work Hours Tracker
 
-A modern full-stack time tracking application built with **Next.js 16**, **Prisma**, and **PostgreSQL**. Manage employee work hours, track vacation and sick days, handle leave requests, and generate comprehensive reports—all with a clean, responsive UI.
+A modern, **white-label** full-stack time tracking application built with **Next.js 16**, **Prisma**, and **PostgreSQL**. Manage employee work hours, track vacation and sick days, handle leave requests, and generate comprehensive reports—all with a clean, responsive UI.
+
+Every customer-facing element—name, logo, colors, favicons, PWA identity and email design—is configuration rather than code, so the product can be rebranded and resold without touching a component. See the **[White-Label Guide](docs/WHITE_LABEL.md)**.
 
 ## ✨ Features
 
@@ -15,6 +17,7 @@ A modern full-stack time tracking application built with **Next.js 16**, **Prism
 - **💾 Automated Backups**: Scheduled database backups with email notifications
 - **📱 Progressive Web App**: Installable app with offline support
 - **🔐 Secure Authentication**: NextAuth with JWT sessions and automatic inactivity timeout
+- **🎨 White-Label Ready**: Logo, theme, icons, emails and holiday calendar are all configurable—at build time or per deployment
 
 ## 🚀 Getting Started
 
@@ -138,6 +141,8 @@ See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for detailed setup instructio
 
 ## 🛠 Project Structure
 
+- **`branding.config.ts`**: Customer branding — the first file to edit for a new deployment
+- **`/branding`**: Branding presets and the merge logic behind them
 - **`/app`**: Next.js App Router pages and API routes
 - **`/components`**: Reusable React components
 - **`/lib`**: Utility functions, authentication, and database client
@@ -158,11 +163,13 @@ See [docs/CONFIGURATION.md](docs/CONFIGURATION.md) for detailed setup instructio
 | `npm run prisma:migrate` | Create and run database migrations |
 | `npm run prisma:seed` | Seed database with test data |
 | `npm run lint` | Run code linting |
+| `npm run brand:icons` | Generate favicons and PWA icons from one source image |
 
 ## 📚 Documentation
 
 See the `docs/` folder for comprehensive documentation:
 
+- **[White-Label Guide](docs/WHITE_LABEL.md)** - Rebranding the product for a new customer
 - **[Deployment Guide](docs/DEPLOYMENT.md)** - Production deployment with Docker
 - **[Configuration](docs/CONFIGURATION.md)** - Environment setup, email, backups, Google Calendar
 - **[Contributing Guidelines](docs/CONTRIBUTING.md)** - How to contribute to the project

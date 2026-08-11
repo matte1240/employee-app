@@ -1,3 +1,5 @@
+import { getEmailBranding } from "@/lib/branding";
+
 const LEAVE_TYPE_LABELS: Record<string, string> = {
   VACATION: "Ferie",
   SICKNESS: "Malattia",
@@ -7,28 +9,24 @@ const LEAVE_TYPE_LABELS: Record<string, string> = {
 type StatusAction = "APPROVED" | "REJECTED" | "MODIFIED";
 
 const STATUS_CONFIG: Record<StatusAction, {
-  color: string;
   title: string;
   emoji: string;
   messageColor: string;
   badgeColor: string;
 }> = {
   APPROVED: {
-    color: "#059669",
     title: "Richiesta approvata",
     emoji: "✅",
     messageColor: "#166534",
     badgeColor: "#10b981",
   },
   REJECTED: {
-    color: "#dc2626",
     title: "Richiesta rifiutata",
     emoji: "❌",
     messageColor: "#991b1b",
     badgeColor: "#ef4444",
   },
   MODIFIED: {
-    color: "#d97706",
     title: "Richiesta modificata",
     emoji: "✏️",
     messageColor: "#92400e",
@@ -47,6 +45,7 @@ export function getLeaveRequestStatusEmailTemplate(params: {
   adminNotes?: string;
   dashboardUrl: string;
 }) {
+  const brand = getEmailBranding();
   const {
     employeeName,
     action,
@@ -61,6 +60,14 @@ export function getLeaveRequestStatusEmailTemplate(params: {
 
   const typeLabel = LEAVE_TYPE_LABELS[leaveType] ?? leaveType;
   const config = STATUS_CONFIG[action];
+
+  // The header band and CTA follow the branded palette; STATUS_CONFIG keeps the
+  // lighter tints used inside the message body.
+  const statusColor = {
+    APPROVED: brand.colors.success,
+    REJECTED: brand.colors.danger,
+    MODIFIED: brand.colors.warning,
+  }[action];
 
   const isSingleDay = startDate === endDate;
   const dateRange = isSingleDay ? startDate : `${startDate} → ${endDate}`;
@@ -96,8 +103,8 @@ export function getLeaveRequestStatusEmailTemplate(params: {
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#ffffff;" bgcolor="#ffffff">
             <!-- Header -->
             <tr>
-              <td align="center" style="background-color:${config.color}; padding:32px 30px;" bgcolor="${config.color}">
-                <img src="cid:logo-white" alt="Ivicolors" width="180" style="display:block; max-width:180px; height:auto; margin:0 auto 12px auto;" />
+              <td align="center" style="background-color:${statusColor}; padding:32px 30px;" bgcolor="${statusColor}">
+                <img src="cid:${brand.logoDarkCid}" alt="${brand.appName}" width="${brand.logoWidth}" style="display:block; max-width:${brand.logoWidth}px; height:auto; margin:0 auto 12px auto;" />
                 <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">${config.title} ${config.emoji}</h1>
               </td>
             </tr>
@@ -149,7 +156,7 @@ export function getLeaveRequestStatusEmailTemplate(params: {
                       <p style="color:#334155; font-size:14px; margin:0 0 16px 0; font-family:Arial,Helvetica,sans-serif;">Puoi controllare le tue richieste dalla dashboard:</p>
                       <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
                         <tr>
-                          <td align="center" style="background-color:${config.color}; border-radius:10px;" bgcolor="${config.color}">
+                          <td align="center" style="background-color:${statusColor}; border-radius:10px;" bgcolor="${statusColor}">
                             <a href="${dashboardUrl}" style="display:inline-block; padding:14px 28px; color:#ffffff; text-decoration:none; font-weight:600; font-size:15px; font-family:Arial,Helvetica,sans-serif;">Vai alle mie richieste</a>
                           </td>
                         </tr>
@@ -164,7 +171,7 @@ export function getLeaveRequestStatusEmailTemplate(params: {
             <tr>
               <td style="background-color:#f8fafc; padding:24px 30px; text-align:center; border-top:1px solid #e2e8f0;" bgcolor="#f8fafc">
                 <p style="color:#94a3b8; font-size:12px; margin:0 0 4px 0; font-family:Arial,Helvetica,sans-serif;">Email automatica &mdash; non rispondere a questo messaggio</p>
-                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">Presenze Ivicolors &copy; ${new Date().getFullYear()}</p>
+                <p style="color:#334155; font-weight:600; font-size:13px; margin:8px 0 0 0; font-family:Arial,Helvetica,sans-serif;">${brand.appName} &copy; ${brand.year}</p>
               </td>
             </tr>
           </table>
@@ -195,7 +202,7 @@ ${dashboardUrl}
 
 ---
 Email automatica — non rispondere a questo messaggio
-Presenze Ivicolors © ${new Date().getFullYear()}`;
+${brand.appName} © ${brand.year}`;
 
   return { html, text };
 }

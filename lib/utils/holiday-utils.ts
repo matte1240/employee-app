@@ -1,7 +1,26 @@
 import Holidays from 'date-holidays';
+import { staticBranding } from '@/branding';
 
-// Use a singleton instance to avoid creating multiple Holidays objects
-const hd = new Holidays('IT');
+/**
+ * Public-holiday calendar for the configured country.
+ *
+ * This module runs on both the server and the client, so it reads the static
+ * branding (plus the NEXT_PUBLIC_ override, which is inlined at build time)
+ * rather than the server-only resolver.
+ */
+const { holidayCountry, holidayState, holidayRegion } = staticBranding.regional;
+
+const country =
+  process.env.NEXT_PUBLIC_BRAND_HOLIDAY_COUNTRY?.trim() || holidayCountry;
+
+// Use a singleton instance to avoid creating multiple Holidays objects.
+// date-holidays takes country/state/region positionally, so pass only as many
+// levels as are actually configured.
+const hd = holidayState
+  ? holidayRegion
+    ? new Holidays(country, holidayState, holidayRegion)
+    : new Holidays(country, holidayState)
+  : new Holidays(country);
 
 // Cache for holiday lookups by year to avoid repeated calculations
 const holidayCache = new Map<number, Map<string, { isHoliday: boolean; name?: string }>>();
