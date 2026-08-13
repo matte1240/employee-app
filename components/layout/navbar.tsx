@@ -146,7 +146,9 @@ export default function Navbar({
             {/* Logo/Brand */}
             <div className="flex items-center h-full">
               <Link href="/dashboard" className="flex items-center h-full py-3 group">
-                <Logo className="h-10 w-auto transition-transform group-hover:scale-105 translate-y-0.5" />
+                {/* Capped so a wide customer logo — or the generated wordmark
+                    for a long product name — cannot crowd out the nav links. */}
+                <Logo className="h-10 w-auto max-w-[200px] transition-transform group-hover:scale-105 translate-y-0.5" />
               </Link>
             </div>
 
