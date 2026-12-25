@@ -6,9 +6,8 @@ Complete guide to the PostgreSQL backup and restore system in the Employee Hours
 
 The application includes a built-in automated backup system that:
 - **Schedules** regular PostgreSQL backups via cron
-- **Stores** timestamped SQL dumps
-- **Cleans up** old backups automatically
-- **Sends email alerts** on success or failure
+- **Uploads** timestamped SQL dumps to S3-compatible storage (a copy stays on the server)
+- **Sends email alerts** only on failure (backups are never attached to emails)
 - **Provides** manual backup/restore tools
 
 ---
@@ -16,8 +15,9 @@ The application includes a built-in automated backup system that:
 ## ✨ Features
 
 - ⏰ **Automated Scheduling**: Cron-based backup execution
-- 📧 **Email Notifications**: Success/failure alerts to admins
-- 🗃️ **Retention Policy**: Configurable retention (default: 30 days, min 7 backups)
+- ☁️ **S3 Storage**: Every backup is uploaded to the configured bucket (e.g. Hetzner Object Storage)
+- 📧 **Failure Alerts**: Email if the backup or the S3 upload fails
+- 📥 **Admin Panel**: Lists and downloads backups from both S3 and the server
 - 🔄 **One-Click Restore**: Simple restore from backup file
 - 📊 **Health Monitoring**: Check backup status via logs
 - 🐳 **Docker Compatible**: Works seamlessly in containerized environments
@@ -33,9 +33,8 @@ The application includes a built-in automated backup system that:
    - Runs in server-side only (`node` runtime)
 
 2. **`lib/db-backup.ts`** - Backup logic
-   - `createBackup()` - Executes pg_dump and saves file
-   - `cleanupOldBackups()` - Removes old backups based on retention policy
-   - `sendBackupEmail()` - Sends status emails
+   - `performBackup()` - Executes pg_dump, saves the file and uploads it to S3
+   - `listS3Backups()` / `downloadS3Backup()` - Used by the admin panel
 
 3. **`backups/database/`** - Storage directory
    - Timestamped SQL files (e.g., `backup-2026-02-12T19-45-51-280Z.sql`)
@@ -60,7 +59,16 @@ BACKUP_CRON_SCHEDULE="0 2 * * *"
 # Database Connection (required)
 DATABASE_URL="postgresql://user:password@host:5432/dbname"
 
-# Email Alerts (optional but recommended)
+# S3 storage (Hetzner Object Storage or any S3-compatible service)
+BACKUP_S3_BUCKET="my-backup-bucket"
+BACKUP_S3_REGION="nbg1"
+BACKUP_S3_ENDPOINT="https://nbg1.your-objectstorage.com"
+BACKUP_S3_ACCESS_KEY_ID="your_access_key"
+BACKUP_S3_SECRET_ACCESS_KEY="your_secret_key"
+BACKUP_S3_PREFIX="backups/database"
+
+# Failure alerts (optional but recommended)
+BACKUP_EMAIL_RECIPIENT="admin@yourcompany.com"
 EMAIL_HOST="smtp.gmail.com"
 EMAIL_PORT="587"
 EMAIL_USER="your-email@gmail.com"
@@ -91,12 +99,13 @@ graph TD
     A[App Starts] --> B[instrumentation.ts loaded]
     B --> C[Cron scheduler initialized]
     C --> D{Cron schedule reached?}
-    D -->|Yes| E[createBackup called]
+    D -->|Yes| E[performBackup called]
     E --> F{Backup successful?}
     F -->|Yes| G[Save SQL file]
-    G --> H[cleanupOldBackups]
-    H --> I[Send success email]
-    F -->|No| J[Send failure email]
+    G --> H{Upload to S3 successful?}
+    H -->|Yes| I[Done, no email]
+    H -->|No| J[Send failure email]
+    F -->|No| J
     D -->|No| D
 ```
 
@@ -107,37 +116,20 @@ graph TD
    - Cron job is registered with schedule from `BACKUP_CRON_SCHEDULE`
 
 2. **Scheduled Execution**
-   - At the configured time, cron triggers `createBackup()`
+   - At the configured time, cron triggers `performBackup()`
 
-3. **Backup Creation**
-   ```ts
-   // lib/db-backup.ts
-   export async function createBackup() {
-     const timestamp = new Date().toISOString();
-     const filename = `backup-${timestamp}.sql`;
-     
-     // Execute pg_dump
-     await execPgDump(filename);
-     
-     // Cleanup old files
-     await cleanupOldBackups();
-     
-     // Send success email
-     await sendBackupEmail(true, filename);
-   }
-   ```
-
-4. **pg_dump Execution**
+3. **pg_dump Execution**
    - Runs PostgreSQL dump command
    - Outputs to `backups/database/backup-[timestamp].sql`
    - Includes schema + data
 
-5. **Cleanup**
-   - List all backup files
-   - Delete files older than 30 days (keeping minimum 7)
+4. **S3 Upload**
+   - Uploads the dump to `s3://$BACKUP_S3_BUCKET/$BACKUP_S3_PREFIX/`
+   - The local copy is kept even if the upload fails
 
-6. **Email Notification**
-   - Send success or failure email to admin
+5. **Failure Alert**
+   - If the dump or the upload fails, or S3 is not configured, an email is sent to the admin
+   - After a successful upload, old backups are deleted: see [Backup Retention](CONFIGURATION.md#backup-retention)
 
 ---
 
@@ -230,50 +222,10 @@ ls -lh backups/database/
 
 ---
 
-## 📧 Email Notifications
+## 📧 Failure Alerts
 
-### Success Email
-
-**Subject:** Database Backup Successful
-
-**Body:**
-```
-Hello,
-
-The automated database backup has completed successfully.
-
-Details:
-- Time: 2026-02-12 02:00:00 UTC
-- File: backup-2026-02-12T02-00-00-000Z.sql
-- Size: 1.4 MB
-- Location: /app/backups/database/
-
-The backup is stored securely and can be used for disaster recovery.
-
-Best regards,
-Automated Backup System
-```
-
----
-
-### Failure Email
-
-**Subject:** Database Backup Failed
-
-**Body:**
-```
-ALERT: Database backup has FAILED.
-
-Details:
-- Time: 2026-02-12 02:00:00 UTC
-- Error: Connection timeout to database
-- Action Required: Check database connection and logs
-
-Please investigate immediately to ensure data protection.
-
-Best regards,
-Automated Backup System
-```
+No email is sent when a backup succeeds. If the dump or the S3 upload fails, `BACKUP_EMAIL_RECIPIENT`
+(or `EMAIL_USER`) receives an email with the error and no attachment.
 
 **Customization:** Edit templates in `lib/email-templates/backup.ts`
 
@@ -339,10 +291,10 @@ View backup execution logs:
 docker compose logs app | grep -i backup
 
 # Output example:
-# [2026-02-12T02:00:00.000Z] Starting automated backup...
-# [2026-02-12T02:00:05.123Z] Backup created: backup-2026-02-12T02-00-00-000Z.sql
-# [2026-02-12T02:00:05.456Z] Cleanup removed 3 old backups
-# [2026-02-12T02:00:06.789Z] Backup email sent successfully
+# Running scheduled database backup...
+# Starting backup: backup-2026-02-12T02-00-00-000Z.sql
+# Backup completed successfully: backup-2026-02-12T02-00-00-000Z.sql
+# ✅ Backup caricato su S3: s3://my-backup-bucket/backups/database/backup-2026-02-12T02-00-00-000Z.sql
 ```
 
 ---
@@ -391,24 +343,7 @@ gpg --decrypt backup.sql.gpg > backup.sql
 
 ### 3. Off-Site Storage
 
-**Sync to cloud storage:**
-
-```bash
-# AWS S3
-aws s3 sync backups/database/ s3://your-bucket/backups/
-
-# Google Cloud
-gsutil rsync -r backups/database/ gs://your-bucket/backups/
-
-# rsync to remote server
-rsync -avz backups/database/ user@remote:/backups/
-```
-
-**Automate with cron:**
-```bash
-# Daily sync to S3 at 3 AM
-0 3 * * * aws s3 sync /path/to/backups/database/ s3://bucket/backups/
-```
+Built in: see the `BACKUP_S3_*` variables in [Configuration](#-configuration).
 
 ---
 
@@ -439,7 +374,7 @@ rsync -avz backups/database/ user@remote:/backups/
 #### Scenario 3: Complete Server Failure
 
 1. Deploy new server with Docker
-2. Copy backup files to new server
+2. Download the latest backup from the S3 bucket
 3. Update `.env` with new database credentials
 4. Restore backup
 5. Start application
@@ -505,8 +440,6 @@ RUN apk add --no-cache postgresql-client
    ```bash
    pg_dump --exclude-table=logs ...
    ```
-
-3. **Increase retention cleanup frequency**
 
 ---
 

@@ -1,17 +1,11 @@
-export const getBackupEmailTemplate = (
-  success: boolean,
-  filename?: string,
-  errorMessage?: string
-) => {
-  const statusColor = success ? "#059669" : "#dc2626";
-
+export const getBackupFailureEmailTemplate = (errorMessage: string) => {
   const html = `<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
-    <title>${success ? "Backup completato" : "Errore backup"}</title>
+    <title>Errore backup</title>
     <!--[if mso]>
     <noscript>
       <xml>
@@ -29,9 +23,9 @@ export const getBackupEmailTemplate = (
           <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="max-width:600px; width:100%; background-color:#ffffff;" bgcolor="#ffffff">
             <!-- Header -->
             <tr>
-              <td align="center" style="background-color:${statusColor}; padding:32px 30px;" bgcolor="${statusColor}">
+              <td align="center" style="background-color:#dc2626; padding:32px 30px;" bgcolor="#dc2626">
                 <img src="cid:logo-white" alt="Ivicolors" width="180" style="display:block; max-width:180px; height:auto; margin:0 auto 12px auto;" />
-                <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">${success ? "Backup completato &#9989;" : "Errore backup &#10060;"}</h1>
+                <h1 style="color:#ffffff; font-size:24px; font-weight:700; margin:0; font-family:Arial,Helvetica,sans-serif; line-height:1.3;">Errore backup &#10060;</h1>
               </td>
             </tr>
 
@@ -39,26 +33,17 @@ export const getBackupEmailTemplate = (
             <tr>
               <td style="padding:36px 30px; font-family:Arial,Helvetica,sans-serif;">
                 <p style="color:#475569; margin:0 0 20px 0; font-size:15px; line-height:1.6;">
-                  ${success
-                    ? "Il backup del database &egrave; andato a buon fine! Trovi il file in allegato."
-                    : "Purtroppo qualcosa &egrave; andato storto durante il backup del database."
-                  }
+                  Purtroppo qualcosa &egrave; andato storto durante il backup del database.
                 </p>
 
                 <!-- Detail box -->
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0;">
                   <tr>
                     <td style="background-color:#f8fafc; border:2px solid #e2e8f0; border-radius:12px; padding:20px;" bgcolor="#f8fafc">
-                      ${success
-                        ? `<p style="margin:0 0 8px 0; font-size:14px; font-family:Arial,Helvetica,sans-serif;">
-                            <span style="color:#64748b; font-weight:600;">File: </span>
-                            <span style="color:#1e293b; font-weight:500;">${filename}</span>
-                          </p>`
-                        : `<p style="margin:0 0 8px 0; font-size:14px; font-family:Arial,Helvetica,sans-serif;">
-                            <span style="color:#64748b; font-weight:600;">Errore: </span>
-                            <span style="color:#1e293b; font-weight:500;">${errorMessage}</span>
-                          </p>`
-                      }
+                      <p style="margin:0 0 8px 0; font-size:14px; font-family:Arial,Helvetica,sans-serif;">
+                        <span style="color:#64748b; font-weight:600;">Errore: </span>
+                        <span style="color:#1e293b; font-weight:500;">${errorMessage}</span>
+                      </p>
                       <p style="margin:0; font-size:14px; font-family:Arial,Helvetica,sans-serif;">
                         <span style="color:#64748b; font-weight:600;">Data: </span>
                         <span style="color:#1e293b; font-weight:500;">${new Date().toLocaleString("it-IT")}</span>

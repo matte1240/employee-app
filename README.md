@@ -12,7 +12,7 @@ A modern full-stack time tracking application built with **Next.js 16**, **Prism
 - **⚙️ Working Schedules**: Per-user customizable work schedules with flexible time configuration
 - **📧 Email System**: Automated email notifications for welcome messages, password resets, and leave approvals
 - **🔄 Google Calendar Sync**: Automatic synchronization of approved leave requests
-- **💾 Automated Backups**: Scheduled database backups with email notifications
+- **💾 Automated Backups**: Scheduled database backups uploaded to S3 storage, with email alerts on failure
 - **📱 Progressive Web App**: Installable app with offline support
 - **🔐 Secure Authentication**: NextAuth with JWT sessions and automatic inactivity timeout
 
