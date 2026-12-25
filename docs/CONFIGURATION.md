@@ -37,6 +37,15 @@ The application is configured via `.env` file. Two example files are provided:
 | `GOOGLE_PRIVATE_KEY` | Service account private key | ❌ No | - |
 | `GOOGLE_CALENDAR_ID` | Target calendar ID | ❌ No | - |
 | `BACKUP_CRON_SCHEDULE` | Cron expression for backups | ❌ No | `0 2 * * *` (2 AM daily) |
+| `BACKUP_EMAIL_RECIPIENT` | Recipient of backup failure alerts | ❌ No | `EMAIL_USER` |
+| `BACKUP_MAX_FILES` | Backups kept on the server | ❌ No | `30` |
+| `BACKUP_S3_MAX_FILES` | Backups kept on S3 (never fewer than on the server) | ❌ No | `120` |
+| `BACKUP_S3_BUCKET` | S3 bucket for backups | ✅ For off-site backups | - |
+| `BACKUP_S3_REGION` | S3 region | ✅ For off-site backups | - |
+| `BACKUP_S3_ENDPOINT` | Endpoint of S3-compatible storage (e.g. Hetzner) | ❌ No (AWS) | - |
+| `BACKUP_S3_ACCESS_KEY_ID` | S3 access key | ❌ No | AWS default chain |
+| `BACKUP_S3_SECRET_ACCESS_KEY` | S3 secret key | ❌ No | AWS default chain |
+| `BACKUP_S3_PREFIX` | Folder inside the bucket | ❌ No | `backups/database` |
 
 ---
 
@@ -70,7 +79,7 @@ The application includes pre-built email templates in `lib/email-templates/`:
 
 - **`welcome-setup.ts`** - Sent to new users with temporary credentials
 - **`password-reset-link.ts`** - Password reset emails with secure token links
-- **`backup.ts`** - Database backup status notifications (success/failure)
+- **`backup.ts`** - Database backup failure alerts
 
 All templates support HTML formatting with professional styling.
 
@@ -136,14 +145,14 @@ Sync approved leave requests to a shared Google Calendar automatically.
 
 ## 💾 Automated Backup System
 
-The application includes a built-in automated PostgreSQL backup system with email notifications.
+The application includes a built-in automated PostgreSQL backup system that uploads every backup to S3-compatible storage.
 
 ### How It Works
 
 - **Cron Scheduler**: Runs via Node.js `node-cron` in `instrumentation.ts` (Next.js instrumentation)
-- **Backup Script**: `lib/db-backup.ts` handles backup creation and cleanup
-- **Storage**: Backups saved to `/backups/database/` as timestamped SQL files
-- **Email Alerts**: Notifications sent on success or failure
+- **Backup Script**: `lib/db-backup.ts` handles backup creation and S3 upload
+- **Storage**: Timestamped SQL files uploaded to S3, with a copy in `/backups/database/` on the server
+- **Email Alerts**: Sent only when the backup or the S3 upload fails; backups are never attached to emails
 
 ### Configuration
 
@@ -157,13 +166,17 @@ The application includes a built-in automated PostgreSQL backup system with emai
    - `0 2 * * 0` - Weekly on Sunday at 2:00 AM
    - `0 2 1 * *` - Monthly on the 1st at 2:00 AM
 
-2. **Email Notifications**: Configure email settings (see [Email Setup](#-email-setup-gmail))
+2. **S3 Storage**: Set the `BACKUP_S3_*` variables listed above
+
+3. **Failure Alerts**: Configure email settings (see [Email Setup](#-email-setup-gmail))
 
 ### Backup Retention
 
-- **Default**: Last 30 days
-- **Minimum**: 7 backups always kept
-- **Cleanup**: Runs automatically after each backup
+After each successful S3 upload, the app keeps the newest `BACKUP_MAX_FILES` backups on the server (default 30) and the newest `BACKUP_S3_MAX_FILES` on S3 (default 120), and deletes the older ones.
+
+- Server files that are not on S3 are never deleted
+- Nothing is deleted when the upload fails
+- Use a different `BACKUP_S3_PREFIX` for each environment sharing a bucket, since the limit applies per folder
 
 ### Manual Operations
 

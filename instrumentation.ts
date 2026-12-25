@@ -1,7 +1,7 @@
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     const { performBackup } = await import("@/lib/db-backup");
-    const { sendBackupEmail } = await import("@/lib/email");
+    const { sendBackupFailureEmail } = await import("@/lib/email");
     const cron = await import("node-cron");
 
     // Schedule backup every day at 2:00 AM (default) or use env var
@@ -14,24 +14,21 @@ export async function register() {
       try {
         const result = await performBackup();
 
-        if (result.s3Uri) {
-          console.log(`Backup uploaded to S3: ${result.s3Uri}`);
-        }
-
-        if (recipient) {
-          await sendBackupEmail(recipient, true, result.filename, result.path);
+        if (result.s3Error) {
+          throw new Error(
+            `Upload su S3 fallito, il backup ${result.filename} esiste solo sul server: ${result.s3Error}`
+          );
         }
       } catch (error) {
         console.error("Scheduled backup failed:", error);
 
         if (recipient) {
-          await sendBackupEmail(
-            recipient,
-            false,
-            undefined,
-            undefined,
-            error instanceof Error ? error.message : String(error)
+          // pg_dump errors include the full command: strip DB credentials before emailing
+          const message = (error instanceof Error ? error.message : String(error)).replace(
+            /:\/\/[^@\s]+@/g,
+            "://***@"
           );
+          await sendBackupFailureEmail(recipient, message);
         }
       }
     }, { timezone: process.env.TZ || 'Europe/Rome' });
