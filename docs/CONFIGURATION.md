@@ -38,6 +38,8 @@ The application is configured via `.env` file. Two example files are provided:
 | `GOOGLE_CALENDAR_ID` | Target calendar ID | ❌ No | - |
 | `BACKUP_CRON_SCHEDULE` | Cron expression for backups | ❌ No | `0 2 * * *` (2 AM daily) |
 | `BACKUP_EMAIL_RECIPIENT` | Recipient of backup failure alerts | ❌ No | `EMAIL_USER` |
+| `BACKUP_MAX_FILES` | Backups kept on the server | ❌ No | `30` |
+| `BACKUP_S3_MAX_FILES` | Backups kept on S3 (never fewer than on the server) | ❌ No | `120` |
 | `BACKUP_S3_BUCKET` | S3 bucket for backups | ✅ For off-site backups | - |
 | `BACKUP_S3_REGION` | S3 region | ✅ For off-site backups | - |
 | `BACKUP_S3_ENDPOINT` | Endpoint of S3-compatible storage (e.g. Hetzner) | ❌ No (AWS) | - |
@@ -170,7 +172,11 @@ The application includes a built-in automated PostgreSQL backup system that uplo
 
 ### Backup Retention
 
-The app does not delete old backups, neither on S3 nor on the server. Use a lifecycle rule on the bucket to expire old objects.
+After each successful S3 upload, the app keeps the newest `BACKUP_MAX_FILES` backups on the server (default 30) and the newest `BACKUP_S3_MAX_FILES` on S3 (default 120), and deletes the older ones.
+
+- Server files that are not on S3 are never deleted
+- Nothing is deleted when the upload fails
+- Use a different `BACKUP_S3_PREFIX` for each environment sharing a bucket, since the limit applies per folder
 
 ### Manual Operations
 

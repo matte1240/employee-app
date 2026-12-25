@@ -129,7 +129,7 @@ graph TD
 
 5. **Failure Alert**
    - If the dump or the upload fails, or S3 is not configured, an email is sent to the admin
-   - Old backups are not deleted by the app: use a lifecycle rule on the bucket
+   - After a successful upload, old backups are deleted: see [Backup Retention](CONFIGURATION.md#backup-retention)
 
 ---
 

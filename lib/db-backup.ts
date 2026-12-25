@@ -3,6 +3,7 @@ import { promisify } from "util";
 import path from "path";
 import fs from "fs";
 import {
+  DeleteObjectCommand,
   GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
@@ -10,6 +11,21 @@ import {
 } from "@aws-sdk/client-s3";
 
 const execAsync = promisify(exec);
+
+// Only files created by performBackup() are ever pruned
+const BACKUP_NAME_REGEX = /^backup-\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z\.sql$/;
+const DEFAULT_MAX_FILES = 30;
+const DEFAULT_S3_MAX_FILES = 120;
+
+function parseMaxFiles(raw: string | undefined, fallback: number): number {
+  const parsed = Number(raw);
+  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
+}
+
+// Names embed an ISO timestamp, so alphabetical order is chronological
+function filesBeyondNewest(filenames: string[], keep: number): string[] {
+  return filenames.filter((name) => BACKUP_NAME_REGEX.test(name)).sort().reverse().slice(keep);
+}
 
 interface S3Storage {
   client: S3Client;
@@ -112,6 +128,28 @@ export async function uploadBackupToS3(filePath: string, filename: string): Prom
   return s3Uri;
 }
 
+async function pruneOldBackups(backupsDir: string) {
+  const localMax = parseMaxFiles(process.env.BACKUP_MAX_FILES, DEFAULT_MAX_FILES);
+  // S3 never keeps fewer files than the server, otherwise the "is it on S3?" check below would never pass
+  const s3Max = Math.max(localMax, parseMaxFiles(process.env.BACKUP_S3_MAX_FILES, DEFAULT_S3_MAX_FILES));
+
+  const remote = (await listS3Backups()).map((backup) => backup.filename);
+  const onS3 = new Set(remote);
+
+  for (const filename of filesBeyondNewest(await fs.promises.readdir(backupsDir), localMax)) {
+    // Never delete the only copy of a backup
+    if (!onS3.has(filename)) continue;
+    await fs.promises.unlink(path.join(backupsDir, filename));
+    console.log(`🗑️ Backup vecchio eliminato dal server: ${filename}`);
+  }
+
+  const { client, bucket, prefix } = getS3Storage();
+  for (const filename of filesBeyondNewest(remote, s3Max)) {
+    await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: `${prefix}/${filename}` }));
+    console.log(`🗑️ Backup vecchio eliminato da S3: ${filename}`);
+  }
+}
+
 export async function performBackup() {
   try {
     // Generate backup filename with timestamp
@@ -159,6 +197,14 @@ export async function performBackup() {
     } catch (error) {
       console.error("⚠️ Upload S3 fallito (il backup locale è stato creato):", error);
       s3Error = error instanceof Error ? error.message : String(error);
+    }
+
+    if (s3Uri) {
+      try {
+        await pruneOldBackups(backupsDir);
+      } catch (error) {
+        console.error("⚠️ Pulizia dei backup vecchi fallita (il nuovo backup è al sicuro):", error);
+      }
     }
 
     return { success: true, filename, path: backupPath, s3Uri, s3Error };
