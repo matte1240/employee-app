@@ -61,7 +61,7 @@ DATABASE_URL="postgresql://user:password@host:5432/dbname"
 
 # S3 storage (Hetzner Object Storage or any S3-compatible service)
 BACKUP_S3_BUCKET="my-backup-bucket"
-BACKUP_S3_REGION="eu-central"
+BACKUP_S3_REGION="nbg1"
 BACKUP_S3_ENDPOINT="https://nbg1.your-objectstorage.com"
 BACKUP_S3_ACCESS_KEY_ID="your_access_key"
 BACKUP_S3_SECRET_ACCESS_KEY="your_secret_key"
