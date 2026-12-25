@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import path from "path";
 import { getWelcomeSetupEmailTemplate } from "./email-templates/welcome-setup";
 import { getPasswordResetLinkEmailTemplate } from "./email-templates/password-reset-link";
-import { getBackupEmailTemplate } from "./email-templates/backup";
+import { getBackupFailureEmailTemplate } from "./email-templates/backup";
 import { getLeaveRequestAdminEmailTemplate } from "./email-templates/leave-request-admin";
 import { getMissingTimesheetReminderEmailTemplate } from "./email-templates/missing-timesheet-reminder";
 import { getLeaveRequestStatusEmailTemplate } from "./email-templates/leave-request-status";
@@ -134,41 +134,24 @@ export async function sendPasswordResetLinkEmail(
   }
 }
 
-// Invia email di backup
-export async function sendBackupEmail(
-  to: string,
-  success: boolean,
-  filename?: string,
-  filePath?: string,
-  errorMessage?: string
-) {
-  const subject = success
-    ? `✅ Backup Database Completato: ${filename}`
-    : `❌ Errore Backup Database`;
-
-  const { html } = getBackupEmailTemplate(success, filename, errorMessage);
+// Avvisa che il backup è fallito (i backup vanno su S3, mai allegati alle email)
+export async function sendBackupFailureEmail(to: string, errorMessage: string) {
+  const { html } = getBackupFailureEmailTemplate(errorMessage);
 
   const mailOptions: nodemailer.SendMailOptions = {
     from: fromAddress,
     to,
-    subject,
+    subject: "❌ Errore Backup Database",
     html,
-    attachments: [...emailLogoAttachments],
+    attachments: emailLogoAttachments,
   };
-
-  if (success && filePath && filename) {
-    mailOptions.attachments!.push({
-      filename: filename,
-      path: filePath,
-    });
-  }
 
   try {
     await transporter.sendMail(mailOptions);
-    console.log(`📧 Email backup inviata a ${to}`);
+    console.log(`📧 Email errore backup inviata a ${to}`);
     return true;
   } catch (error) {
-    console.error("❌ Errore invio email backup:", error);
+    console.error("❌ Errore invio email errore backup:", error);
     return false;
   }
 }

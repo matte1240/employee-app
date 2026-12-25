@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequiredSession } from "@/lib/api-middleware";
-import { performBackup } from "@/lib/db-backup";
+import { downloadS3Backup, listS3Backups, performBackup } from "@/lib/db-backup";
 import { auditAdmin } from "@/lib/audit-log";
 import { readdir, stat } from "fs/promises";
 import path from "path";
@@ -40,7 +40,13 @@ export async function GET(req: NextRequest) {
         sanitizedFilename
       );
 
-      const fileBuffer = await fs.promises.readFile(backupPath);
+      if (!sanitizedFilename.endsWith(".sql")) {
+        return NextResponse.json({ error: "Invalid backup filename" }, { status: 400 });
+      }
+
+      const fileBuffer = fs.existsSync(backupPath)
+        ? await fs.promises.readFile(backupPath)
+        : await downloadS3Backup(sanitizedFilename);
 
       return new NextResponse(fileBuffer, {
         headers: {
@@ -74,10 +80,35 @@ export async function GET(req: NextRequest) {
             size: stats.size,
             sizeFormatted: formatBytes(stats.size),
             created: stats.birthtime.toISOString(),
-            modified: stats.mtime.toISOString(),
+            onServer: true,
+            onS3: false,
           };
         })
     );
+
+    // Merge in the S3 copies; an S3 outage must not hide the local list
+    let s3Error: string | undefined;
+    try {
+      const localByName = new Map(backupFiles.map((backup) => [backup.filename, backup]));
+      for (const remote of await listS3Backups()) {
+        const local = localByName.get(remote.filename);
+        if (local) {
+          local.onS3 = true;
+        } else {
+          backupFiles.push({
+            filename: remote.filename,
+            size: remote.size,
+            sizeFormatted: formatBytes(remote.size),
+            created: remote.lastModified.toISOString(),
+            onServer: false,
+            onS3: true,
+          });
+        }
+      }
+    } catch (error) {
+      console.error("S3 backup list error:", error);
+      s3Error = error instanceof Error ? error.message : String(error);
+    }
 
     // Sort by creation date (newest first)
     backupFiles.sort(
@@ -90,6 +121,7 @@ export async function GET(req: NextRequest) {
         success: true,
         backups: backupFiles,
         count: backupFiles.length,
+        s3Error,
       },
       { status: 200 }
     );
@@ -121,6 +153,8 @@ export async function POST() {
         filename: result.filename,
         message: "Database backup created successfully",
         path: result.path,
+        s3Uri: result.s3Uri,
+        s3Error: result.s3Error,
       },
       { status: 200 }
     );

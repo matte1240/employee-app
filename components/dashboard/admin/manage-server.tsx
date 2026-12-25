@@ -23,7 +23,8 @@ interface Backup {
   size: number;
   sizeFormatted: string;
   created: string;
-  modified: string;
+  onServer: boolean;
+  onS3: boolean;
 }
 
 export function ManageServer() {
@@ -31,6 +32,7 @@ export function ManageServer() {
   const [backups, setBackups] = useState<Backup[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [s3Warning, setS3Warning] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
   const fetchBackups = useCallback(async () => {
@@ -50,6 +52,7 @@ export function ManageServer() {
       }
 
       setBackups(data.backups || []);
+      setS3Warning(data.s3Error ?? null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load backups");
       console.error("Error fetching backups:", err);
@@ -81,8 +84,12 @@ export function ManageServer() {
         throw new Error(data.error || "Failed to create backup");
       }
 
-      setSuccess(`Backup creato con successo: ${data.filename}`);
       await fetchBackups();
+      if (data.s3Error) {
+        setError(`Backup ${data.filename} creato solo sul server, upload su S3 fallito: ${data.s3Error}`);
+      } else {
+        setSuccess(`Backup creato e caricato su S3: ${data.filename}`);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create backup");
       console.error("Error creating backup:", err);
@@ -206,6 +213,10 @@ export function ManageServer() {
             <Alert variant="error" className="mb-6" title="Errore">{error}</Alert>
           )}
 
+          {s3Warning && (
+            <Alert variant="warning" className="mb-6" title="Storage S3 non raggiungibile">{s3Warning}</Alert>
+          )}
+
           {success && (
             <Alert variant="success" className="mb-6" title="Successo">{success}</Alert>
           )}
@@ -225,7 +236,7 @@ export function ManageServer() {
                   Crea Backup
                 </h3>
                 <p className="text-sm text-muted-foreground mb-4">
-                  Crea un dump completo del database PostgreSQL
+                  Crea un dump completo del database PostgreSQL e lo carica su S3
                 </p>
                 <button
                   onClick={handleCreateBackup}
@@ -302,6 +313,9 @@ export function ManageServer() {
                         <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
                           Data Creazione
                         </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-muted-foreground uppercase tracking-wider">
+                          Posizione
+                        </th>
                         <th className="px-6 py-3 text-right text-xs font-medium text-muted-foreground uppercase tracking-wider">
                           Azioni
                         </th>
@@ -319,6 +333,9 @@ export function ManageServer() {
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
                             {formatDate(backup.created)}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-muted-foreground">
+                            {[backup.onS3 && "S3", backup.onServer && "Server"].filter(Boolean).join(" + ")}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                             <button

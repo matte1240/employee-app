@@ -2,15 +2,34 @@ import { exec } from "child_process";
 import { promisify } from "util";
 import path from "path";
 import fs from "fs";
-import { S3Client, PutObjectCommand } from "@aws-sdk/client-s3";
+import {
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
 
 const execAsync = promisify(exec);
 
-function getS3Client(): S3Client | null {
+interface S3Storage {
+  client: S3Client;
+  bucket: string;
+  prefix: string;
+}
+
+export interface S3Backup {
+  filename: string;
+  size: number;
+  lastModified: Date;
+}
+
+function getS3Storage(): S3Storage {
   const bucket = process.env.BACKUP_S3_BUCKET;
   const region = process.env.BACKUP_S3_REGION;
 
-  if (!bucket || !region) return null;
+  if (!bucket || !region) {
+    throw new Error("S3 non configurato: servono BACKUP_S3_BUCKET e BACKUP_S3_REGION");
+  }
 
   const clientConfig: ConstructorParameters<typeof S3Client>[0] = { region };
 
@@ -27,22 +46,61 @@ function getS3Client(): S3Client | null {
     clientConfig.forcePathStyle = true;
   }
 
-  return new S3Client(clientConfig);
+  return {
+    client: new S3Client(clientConfig),
+    bucket,
+    prefix: process.env.BACKUP_S3_PREFIX || "backups/database",
+  };
+}
+
+export async function listS3Backups(): Promise<S3Backup[]> {
+  const { client, bucket, prefix } = getS3Storage();
+  const backups: S3Backup[] = [];
+  let continuationToken: string | undefined;
+
+  do {
+    const page = await client.send(new ListObjectsV2Command({
+      Bucket: bucket,
+      Prefix: `${prefix}/`,
+      Delimiter: "/",
+      ContinuationToken: continuationToken,
+    }));
+
+    for (const object of page.Contents ?? []) {
+      if (!object.Key?.endsWith(".sql")) continue;
+      backups.push({
+        filename: path.posix.basename(object.Key),
+        size: object.Size ?? 0,
+        lastModified: object.LastModified ?? new Date(0),
+      });
+    }
+
+    continuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (continuationToken);
+
+  return backups;
+}
+
+export async function downloadS3Backup(filename: string): Promise<Uint8Array<ArrayBuffer>> {
+  const { client, bucket, prefix } = getS3Storage();
+  const response = await client.send(new GetObjectCommand({
+    Bucket: bucket,
+    Key: `${prefix}/${filename}`,
+  }));
+
+  if (!response.Body) {
+    throw new Error(`Backup vuoto su S3: ${filename}`);
+  }
+  return new Uint8Array(await response.Body.transformToByteArray());
 }
 
 export async function uploadBackupToS3(filePath: string, filename: string): Promise<string> {
-  const s3 = getS3Client();
-  if (!s3) {
-    throw new Error("S3 not configured: BACKUP_S3_BUCKET and BACKUP_S3_REGION are required");
-  }
-
-  const bucket = process.env.BACKUP_S3_BUCKET!;
-  const prefix = process.env.BACKUP_S3_PREFIX || "backups/database";
+  const { client, bucket, prefix } = getS3Storage();
   const key = `${prefix}/${filename}`;
 
   const fileContent = fs.readFileSync(filePath);
 
-  await s3.send(new PutObjectCommand({
+  await client.send(new PutObjectCommand({
     Bucket: bucket,
     Key: key,
     Body: fileContent,
@@ -52,10 +110,6 @@ export async function uploadBackupToS3(filePath: string, filename: string): Prom
   const s3Uri = `s3://${bucket}/${key}`;
   console.log(`✅ Backup caricato su S3: ${s3Uri}`);
   return s3Uri;
-}
-
-export function isS3Configured(): boolean {
-  return !!(process.env.BACKUP_S3_BUCKET && process.env.BACKUP_S3_REGION);
 }
 
 export async function performBackup() {
@@ -97,17 +151,17 @@ export async function performBackup() {
 
     console.log(`Backup completed successfully: ${filename}`);
 
-    // Upload to S3 if configured
+    // S3 is the only off-site copy: callers must surface s3Error, including when S3 is not configured
     let s3Uri: string | undefined;
-    if (isS3Configured()) {
-      try {
-        s3Uri = await uploadBackupToS3(backupPath, filename);
-      } catch (s3Error) {
-        console.error("⚠️ Upload S3 fallito (il backup locale è stato creato):", s3Error);
-      }
+    let s3Error: string | undefined;
+    try {
+      s3Uri = await uploadBackupToS3(backupPath, filename);
+    } catch (error) {
+      console.error("⚠️ Upload S3 fallito (il backup locale è stato creato):", error);
+      s3Error = error instanceof Error ? error.message : String(error);
     }
 
-    return { success: true, filename, path: backupPath, s3Uri };
+    return { success: true, filename, path: backupPath, s3Uri, s3Error };
 
   } catch (error) {
     console.error("Backup failed:", error);
